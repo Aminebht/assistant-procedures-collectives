@@ -1,0 +1,153 @@
+import { HelpCircle, MessageSquare, Search, Send, SquarePen, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { Dossier } from "@/api/schemas";
+import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
+import { AnswerCard } from "./answer-card";
+import { useAssistantChat } from "./use-assistant-chat";
+
+function suggestedQuestions(debiteur: string): string[] {
+  return [
+    `Quel est le montant du passif déclaré de ${debiteur} ?`,
+    `Résume les offres de reprise de ${debiteur}.`,
+    `Quels sont les baux de ${debiteur} ?`,
+    `Quels sont les contrats de prêt de ${debiteur} ?`,
+  ];
+}
+
+function AssistantConversation({ dossier }: { dossier: Dossier }) {
+  const { chatId, messages, waiting, error, ask, reset } = useAssistantChat(dossier.id);
+  const [question, setQuestion] = useState("");
+  const bottom = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView?.({ block: "end" });
+  }, [messages]);
+
+  const envoyer = (texte: string) => {
+    void ask(texte);
+    setQuestion("");
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex items-center gap-3 border-b border-border px-5 py-3">
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
+          <MessageSquare className="h-4 w-4 text-primary" aria-hidden />
+        </span>
+        <DialogTitle className="text-base">Assistant</DialogTitle>
+        <Badge variant="outline">{dossier.documents_count} sources</Badge>
+        <DialogDescription className="sr-only">Questions sur les documents du dossier {dossier.nom}</DialogDescription>
+        <div className="ml-auto flex items-center gap-1">
+          {chatId && (
+            <button
+              type="button"
+              aria-label="Nouvelle conversation"
+              onClick={reset}
+              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted"
+            >
+              <SquarePen className="h-4 w-4" />
+            </button>
+          )}
+          <DialogClose aria-label="Fermer" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted">
+            <X className="h-4 w-4" />
+          </DialogClose>
+        </div>
+      </header>
+
+      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        {messages.length === 0 ? (
+          <div className="mx-auto flex max-w-xl flex-col items-center gap-3 pt-6 text-center">
+            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
+              <HelpCircle className="h-5 w-5 text-primary" aria-hidden />
+            </span>
+            <h3 className="text-lg font-semibold">Interrogez ce dossier</h3>
+            <p className="text-sm text-muted-foreground">
+              Posez une question sur les documents du dossier. Les réponses citent les pièces utilisées.
+            </p>
+            <div className="mt-2 w-full space-y-2">
+              {suggestedQuestions(dossier.debiteur).map((q) => (
+                <button
+                  key={q}
+                  type="button"
+                  disabled={waiting}
+                  onClick={() => envoyer(q)}
+                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:border-primary"
+                >
+                  <Search className="h-4 w-4 text-primary" aria-hidden />
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((m) =>
+            m.role === "user" ? (
+              <div key={m.id} className="ml-auto max-w-[75%] rounded-lg bg-secondary px-4 py-2 text-sm">
+                {m.content}
+              </div>
+            ) : (
+              <AnswerCard key={m.id} message={m} />
+            ),
+          )
+        )}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        <div ref={bottom} />
+      </div>
+
+      <footer className="border-t border-border px-5 py-3">
+        <form
+          className="flex items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            envoyer(question);
+          }}
+        >
+          <Textarea
+            rows={2}
+            value={question}
+            placeholder="Posez une question sur ce dossier..."
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                envoyer(question);
+              }
+            }}
+            className="rounded-xl"
+          />
+          <button
+            type="submit"
+            aria-label="Envoyer la question"
+            disabled={waiting || !question.trim()}
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground disabled:opacity-50"
+          >
+            {waiting ? <Spinner className="[&_svg]:text-primary-foreground" /> : <Send className="h-4 w-4" />}
+          </button>
+        </form>
+        <p className="mt-2 text-xs text-muted-foreground">ⓘ L’assistant est une IA et peut se tromper.</p>
+      </footer>
+    </div>
+  );
+}
+
+export function AssistantDialog({
+  dossier,
+  open,
+  onOpenChange,
+}: {
+  dossier: Dossier;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent hideClose className="h-[675px] max-h-[calc(100vh-2rem)] max-w-[900px] p-0">
+        {/* Démonté à la fermeture : pas d'historique, chaque ouverture repart de zéro. */}
+        {open && <AssistantConversation dossier={dossier} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
