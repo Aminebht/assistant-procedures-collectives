@@ -1,0 +1,20 @@
+[project]
+name = "corpus-build"
+version = "0.1.0"
+description = "Génère les PDF du corpus et le seed de la base"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "pymupdf==1.25.1",
+    "pillow==11.0.0",
+]
+
+[dependency-groups]
+dev = ["ruff==0.8.3"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]

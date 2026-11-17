@@ -1,0 +1,472 @@
+[
+  {
+    "cle": "camaieu/bodacc-rj",
+    "id": "fa7f14d6-524b-57e0-8291-0af5440ccf20",
+    "dossier": "camaieu",
+    "nom_fichier": "BODACC – ouverture du redressement judiciaire (10-08-2022).pdf",
+    "chemin": "camaieu/procedure/bodacc-ouverture-rj.pdf",
+    "type_piece": "annonce_bodacc",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/bodacc-lj",
+    "id": "ebea8b3b-902e-5069-8be5-6c9d478c150a",
+    "dossier": "camaieu",
+    "nom_fichier": "BODACC – conversion en liquidation judiciaire (07-10-2022).pdf",
+    "chemin": "camaieu/procedure/bodacc-conversion-lj.pdf",
+    "type_piece": "annonce_bodacc",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/requete",
+    "id": "07b5e73d-4da3-5f12-9292-dc82f7f325d7",
+    "dossier": "camaieu",
+    "nom_fichier": "Demande d'ouverture d'un redressement judiciaire – ACIAM.pdf",
+    "chemin": "camaieu/procedure/demande-ouverture-rj.pdf",
+    "type_piece": "requete",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/comptes-2021",
+    "id": "5d9b9880-fa0f-58bf-99de-7d4bff5fb996",
+    "dossier": "camaieu",
+    "nom_fichier": "Comptes annuels – exercice clos le 31-03-2021.pdf",
+    "chemin": "camaieu/comptabilite/comptes-2021.pdf",
+    "type_piece": "comptes_annuels",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/comptes-2022",
+    "id": "d78bc1b4-2c5e-5162-8e16-98628d914f2c",
+    "dossier": "camaieu",
+    "nom_fichier": "Comptes annuels – exercice clos le 31-03-2022.pdf",
+    "chemin": "camaieu/comptabilite/comptes-2022.pdf",
+    "type_piece": "comptes_annuels",
+    "pages": 2,
+    "pages_scannees": 1
+  },
+  {
+    "cle": "camaieu/note-faits-publics",
+    "id": "7f15a739-904f-517a-9aee-e7cff41dde2c",
+    "dossier": "camaieu",
+    "nom_fichier": "Note – chronologie publique de la procédure Camaïeu.pdf",
+    "chemin": "camaieu/procedure/note-chronologie-publique.pdf",
+    "type_piece": "rapport",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/bail-3",
+    "id": "bb99ea7a-3965-5452-8f76-bb91bd5e0031",
+    "dossier": "camaieu",
+    "nom_fichier": "Bail commercial – lot 3 – Lille.pdf",
+    "chemin": "camaieu/baux/bail-lot-3.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/bail-7",
+    "id": "5183b46d-fabf-56ae-8cea-fe9218fb85eb",
+    "dossier": "camaieu",
+    "nom_fichier": "Bail commercial – lot 7 – Roubaix.pdf",
+    "chemin": "camaieu/baux/bail-lot-7.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/bail-12",
+    "id": "d5ce8cad-e4e4-5343-a29e-66581b36e65c",
+    "dossier": "camaieu",
+    "nom_fichier": "Bail commercial – lot 12 – Valenciennes.pdf",
+    "chemin": "camaieu/baux/bail-lot-12.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/bail-15",
+    "id": "b361241f-bcf0-5cb2-bda9-055a3c066d44",
+    "dossier": "camaieu",
+    "nom_fichier": "Bail commercial – lot 15 – Amiens.pdf",
+    "chemin": "camaieu/baux/bail-lot-15.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/bail-21",
+    "id": "49f8a1df-5c0b-52cf-b19b-efc40ecb2251",
+    "dossier": "camaieu",
+    "nom_fichier": "Bail commercial – lot 21 – Arras.pdf",
+    "chemin": "camaieu/baux/bail-lot-21.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/bail-28",
+    "id": "f5306a72-d027-57a9-ba76-0dd92f85340e",
+    "dossier": "camaieu",
+    "nom_fichier": "Bail commercial – lot 28 – Dunkerque.pdf",
+    "chemin": "camaieu/baux/bail-lot-28.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/avenant-12",
+    "id": "a679994f-b105-5c4c-ab5e-e59c165dbff7",
+    "dossier": "camaieu",
+    "nom_fichier": "Avenant n° 1 – bail du lot 12 – Valenciennes.pdf",
+    "chemin": "camaieu/baux/avenant-1-lot-12.pdf",
+    "type_piece": "avenant",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/pret-1",
+    "id": "258d6bf3-6d61-56a6-8458-a6540f3a7d1a",
+    "dossier": "camaieu",
+    "nom_fichier": "Contrat de prêt – Banque Lys & Deûle.pdf",
+    "chemin": "camaieu/financements/contrat-pret-lys-deule.pdf",
+    "type_piece": "contrat_de_pret",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/pret-2",
+    "id": "fe6d4b0f-ffc6-5072-b2ed-e4a44b772862",
+    "dossier": "camaieu",
+    "nom_fichier": "Contrat de prêt – Banque Ferrand-Vallier.pdf",
+    "chemin": "camaieu/financements/contrat-pret-ferrand-vallier.pdf",
+    "type_piece": "contrat_de_pret",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/amortissement-1",
+    "id": "ba48ac36-6502-53d4-b156-3361fd8f51d8",
+    "dossier": "camaieu",
+    "nom_fichier": "Tableau d'amortissement – Banque Lys & Deûle (scan).pdf",
+    "chemin": "camaieu/financements/tableau-amortissement-lys-deule.pdf",
+    "type_piece": "tableau_amortissement",
+    "pages": 2,
+    "pages_scannees": 1
+  },
+  {
+    "cle": "camaieu/amortissement-2",
+    "id": "0f0636ba-d341-58fd-ab17-8360528bf6b1",
+    "dossier": "camaieu",
+    "nom_fichier": "Tableau d'amortissement – Banque Ferrand-Vallier (scan).pdf",
+    "chemin": "camaieu/financements/tableau-amortissement-ferrand-vallier.pdf",
+    "type_piece": "tableau_amortissement",
+    "pages": 3,
+    "pages_scannees": 2
+  },
+  {
+    "cle": "camaieu/declaration-urssaf",
+    "id": "837150de-b628-5750-af47-fa9371669f64",
+    "dossier": "camaieu",
+    "nom_fichier": "Déclaration de créance – URSSAF Nord-Pas-de-Calais.pdf",
+    "chemin": "camaieu/creances/declaration-urssaf.pdf",
+    "type_piece": "declaration_de_creance",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/declaration-urssaf-complementaire",
+    "id": "0d8d6396-a36c-5eeb-9261-7034ecf2d9e2",
+    "dossier": "camaieu",
+    "nom_fichier": "Déclaration complémentaire – URSSAF Nord-Pas-de-Calais.pdf",
+    "chemin": "camaieu/creances/declaration-urssaf-complementaire.pdf",
+    "type_piece": "declaration_de_creance",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/declaration-arcades",
+    "id": "7fe24ada-b018-5764-9cf1-7a0d15f23085",
+    "dossier": "camaieu",
+    "nom_fichier": "Déclaration de créance – SCI Les Arcades du Nord.pdf",
+    "chemin": "camaieu/creances/declaration-arcades.pdf",
+    "type_piece": "declaration_de_creance",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/declaration-textiles",
+    "id": "27e2e80e-f3c9-5c05-bb63-1d317d5aec34",
+    "dossier": "camaieu",
+    "nom_fichier": "Déclaration de créance – Textiles Moreau-Lambert.pdf",
+    "chemin": "camaieu/creances/declaration-textiles.pdf",
+    "type_piece": "declaration_de_creance",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "camaieu/declaration-banque",
+    "id": "ac720959-1aeb-59ff-838a-83091a8e8196",
+    "dossier": "camaieu",
+    "nom_fichier": "Déclaration de créance – Banque Lys & Deûle.pdf",
+    "chemin": "camaieu/creances/declaration-banque.pdf",
+    "type_piece": "declaration_de_creance",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/bodacc-rj",
+    "id": "64146d65-e0c7-56cb-ba9a-45bcc5d8a8a8",
+    "dossier": "gosport",
+    "nom_fichier": "BODACC – ouverture du redressement judiciaire (27-01-2023).pdf",
+    "chemin": "gosport/procedure/bodacc-ouverture-rj.pdf",
+    "type_piece": "annonce_bodacc",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/bodacc-rj-france",
+    "id": "3155b891-37f9-5140-8f3f-ea018807d66f",
+    "dossier": "gosport",
+    "nom_fichier": "BODACC – ouverture du RJ de Go Sport France (03-02-2023).pdf",
+    "chemin": "gosport/procedure/bodacc-ouverture-rj-go-sport-france.pdf",
+    "type_piece": "annonce_bodacc",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/bodacc-cession",
+    "id": "298265e5-c3c8-5bc3-bff7-bd10935e9336",
+    "dossier": "gosport",
+    "nom_fichier": "BODACC – jugement arrêtant le plan de cession (05-05-2023).pdf",
+    "chemin": "gosport/procedure/bodacc-plan-de-cession.pdf",
+    "type_piece": "annonce_bodacc",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/comptes-2021",
+    "id": "9ec8aec2-8c1a-5fe8-8f35-e9899f4d0164",
+    "dossier": "gosport",
+    "nom_fichier": "Comptes annuels Go Sport France – exercice 2021.pdf",
+    "chemin": "gosport/comptabilite/comptes-2021.pdf",
+    "type_piece": "comptes_annuels",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/comptes-2022",
+    "id": "e8744d25-bb7c-543d-b036-da27de60ece6",
+    "dossier": "gosport",
+    "nom_fichier": "Comptes annuels Go Sport France – exercice 2022.pdf",
+    "chemin": "gosport/comptabilite/comptes-2022.pdf",
+    "type_piece": "comptes_annuels",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/rapport-offres",
+    "id": "7f2745e3-1fe1-5a05-8b8b-ec73f4ea1c0a",
+    "dossier": "gosport",
+    "nom_fichier": "Rapport du mandataire judiciaire sur les offres.pdf",
+    "chemin": "gosport/offres/rapport-mandataire-offres.pdf",
+    "type_piece": "rapport",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/offre-sportea-initiale",
+    "id": "9b3e470e-c2f4-5068-8d7e-589d35c0baf2",
+    "dossier": "gosport",
+    "nom_fichier": "Offre de reprise – Sportéa Reprise (initiale, 03-04-2023).pdf",
+    "chemin": "gosport/offres/offre-sportea-initiale.pdf",
+    "type_piece": "offre_de_reprise",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/offre-sportea-amelioree",
+    "id": "3ebe06ab-f202-5340-bdef-03fa6c3b748e",
+    "dossier": "gosport",
+    "nom_fichier": "Offre de reprise – Sportéa Reprise (améliorée, 17-04-2023).pdf",
+    "chemin": "gosport/offres/offre-sportea-amelioree.pdf",
+    "type_piece": "offre_de_reprise",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/offre-outdoor-dauphine",
+    "id": "d4112d5d-c9dc-5daa-9598-fa2d22155bef",
+    "dossier": "gosport",
+    "nom_fichier": "Offre de reprise – Outdoor Dauphiné Partenaires (10-04-2023).pdf",
+    "chemin": "gosport/offres/offre-outdoor-dauphine.pdf",
+    "type_piece": "offre_de_reprise",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/declaration-urssaf",
+    "id": "b5f6592d-d1b9-517a-accb-634ff666348c",
+    "dossier": "gosport",
+    "nom_fichier": "Déclaration de créance – URSSAF Rhône-Alpes.pdf",
+    "chemin": "gosport/creances/declaration-urssaf.pdf",
+    "type_piece": "declaration_de_creance",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/declaration-montagne-equipement",
+    "id": "cd06f240-0fc9-5405-a1c4-213428d437a6",
+    "dossier": "gosport",
+    "nom_fichier": "Déclaration de créance – Montagne Équipement Import.pdf",
+    "chemin": "gosport/creances/declaration-montagne-equipement.pdf",
+    "type_piece": "declaration_de_creance",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "gosport/declaration-parc-des-alpes",
+    "id": "79bc91fd-99c9-519b-9e36-210b4ceaf345",
+    "dossier": "gosport",
+    "nom_fichier": "Déclaration de créance – SCI Parc des Alpes Commerce.pdf",
+    "chemin": "gosport/creances/declaration-parc-des-alpes.pdf",
+    "type_piece": "declaration_de_creance",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/bodacc-sa",
+    "id": "6d7f107d-8cac-52aa-a081-a7249be20226",
+    "dossier": "orpea",
+    "nom_fichier": "BODACC – ouverture de la sauvegarde accélérée (04-04-2023).pdf",
+    "chemin": "orpea/procedure/bodacc-ouverture-sauvegarde-acceleree.pdf",
+    "type_piece": "annonce_bodacc",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/bodacc-plan",
+    "id": "99f79d49-cb2b-553f-802a-01a2ac69873a",
+    "dossier": "orpea",
+    "nom_fichier": "BODACC – jugement arrêtant le plan de sauvegarde accélérée (03-08-2023).pdf",
+    "chemin": "orpea/procedure/bodacc-arrete-du-plan.pdf",
+    "type_piece": "annonce_bodacc",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/note-plan",
+    "id": "32541861-9fe6-5749-9356-8b535949e86c",
+    "dossier": "orpea",
+    "nom_fichier": "Note – le plan de sauvegarde accélérée et les classes de parties affectées.pdf",
+    "chemin": "orpea/procedure/note-plan-et-classes.pdf",
+    "type_piece": "rapport",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/bail-101",
+    "id": "2bb38c4c-4a46-56ba-b45c-96f9ff62185a",
+    "dossier": "orpea",
+    "nom_fichier": "Bail d'établissement – lot 101 – Rueil-Malmaison.pdf",
+    "chemin": "orpea/immobilier/bail-lot-101.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/bail-102",
+    "id": "92bb72b3-a699-5c93-b7d8-793d7589a3ec",
+    "dossier": "orpea",
+    "nom_fichier": "Bail d'établissement – lot 102 – Lyon.pdf",
+    "chemin": "orpea/immobilier/bail-lot-102.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/bail-103",
+    "id": "7271604a-fad4-5d9c-9a72-caaee557eaf2",
+    "dossier": "orpea",
+    "nom_fichier": "Bail d'établissement – lot 103 – Bordeaux.pdf",
+    "chemin": "orpea/immobilier/bail-lot-103.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/bail-104",
+    "id": "f5f29d45-80c9-53ff-b3a5-fab1e9fee2f1",
+    "dossier": "orpea",
+    "nom_fichier": "Bail d'établissement – lot 104 – Nice.pdf",
+    "chemin": "orpea/immobilier/bail-lot-104.pdf",
+    "type_piece": "bail",
+    "pages": 2,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/pret-sequana",
+    "id": "690a84f1-42df-58ed-839c-bbee3a9101c7",
+    "dossier": "orpea",
+    "nom_fichier": "Contrat de prêt – Banque Sequana.pdf",
+    "chemin": "orpea/financements/contrat-pret-sequana.pdf",
+    "type_piece": "contrat_de_pret",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/pret-atlantique",
+    "id": "728ab87c-cc42-5699-b7cc-8050066e19a0",
+    "dossier": "orpea",
+    "nom_fichier": "Contrat de prêt – Caisse Atlantique de Crédit.pdf",
+    "chemin": "orpea/financements/contrat-pret-caisse-atlantique.pdf",
+    "type_piece": "contrat_de_pret",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/amortissement-sequana",
+    "id": "b7e139df-ab22-5fde-a2e8-67a211f8e6cf",
+    "dossier": "orpea",
+    "nom_fichier": "Tableau d'amortissement – Banque Sequana (scan).pdf",
+    "chemin": "orpea/financements/tableau-amortissement-sequana.pdf",
+    "type_piece": "tableau_amortissement",
+    "pages": 3,
+    "pages_scannees": 2
+  },
+  {
+    "cle": "orpea/declaration-sequana",
+    "id": "f0080cc3-b676-5cac-b565-29a0edfe93f8",
+    "dossier": "orpea",
+    "nom_fichier": "Déclaration de créance – Banque Sequana.pdf",
+    "chemin": "orpea/passif/declaration-sequana.pdf",
+    "type_piece": "declaration_de_creance",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/etat-du-passif",
+    "id": "5a3603ec-488c-5d06-87fa-aaa560072760",
+    "dossier": "orpea",
+    "nom_fichier": "État du passif – extrait au 30-06-2023.pdf",
+    "chemin": "orpea/passif/etat-du-passif.pdf",
+    "type_piece": "etat_du_passif",
+    "pages": 1,
+    "pages_scannees": 0
+  },
+  {
+    "cle": "orpea/compte-rendu",
+    "id": "49659506-d909-51db-9fb4-0f9231644151",
+    "dossier": "orpea",
+    "nom_fichier": "Compte rendu – réunion périmètre immobilier (12-05-2023).pdf",
+    "chemin": "orpea/reunions/compte-rendu-2023-05-12.pdf",
+    "type_piece": "compte_rendu",
+    "pages": 1,
+    "pages_scannees": 0
+  }
+]
