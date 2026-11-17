@@ -1,0 +1,19 @@
+import pytest
+
+from app.tools import data
+
+
+@pytest.fixture
+def no_database(monkeypatch):
+    def connect():
+        raise AssertionError("la base ne doit pas être interrogée")
+
+    monkeypatch.setattr(data, "connect", connect)
+
+
+def test_an_id_that_is_not_a_uuid_finds_nothing_without_querying(no_database):
+    etude = "249dbf92-042c-5a49-8664-fca54724a873"
+    assert data.list_dossiers("étude A") == []
+    assert data.get_dossier(etude, "Camaïeu") is None
+    assert data.list_creances(etude, "1; drop table creances") == []
+    assert data.read_page(etude, "bail-lot-3.pdf", 1) is None

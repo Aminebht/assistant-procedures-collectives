@@ -1,0 +1,26 @@
+[project]
+name = "eval"
+version = "0.1.0"
+description = "Évaluation de l'assistant (make eval)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "httpx==0.28.1",
+    "pyyaml==6.0.2",
+    "google-genai==1.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.4",
+    "ruff==0.8.3",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+python_files = ["test_*.py"]

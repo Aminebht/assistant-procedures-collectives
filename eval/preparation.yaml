@@ -1,0 +1,331 @@
+# Questions de préparation, jouées par `make eval`.
+#
+# Champs :
+#   utilisateur        a (étude A : Camaïeu, Go Sport) ou b (étude B : Orpea)
+#   dossier            camaieu | gosport | orpea, ou null pour une question hors dossier
+#   attendu            réponse attendue, en clair (lue par le juge LLM)
+#   criteres           ce que le juge doit vérifier en plus
+#   attendu_exact      contrôle sans LLM : liste d'alternatives ; chaque alternative est une liste
+#                      d'éléments qui doivent tous figurer dans la réponse ; « a|b » = a ou b.
+#                      La comparaison ignore la casse, les accents et les espaces ; un nombre
+#                      n'est pas reconnu à l'intérieur d'un autre (« 31 » n'est pas dans « 2031 »).
+#   ne_doit_pas_contenir  éléments interdits (fuite d'une autre étude, invention)
+#   sources_attendues  pièces qui doivent être citées (clés de corpus/manifest.json)
+#   sources_acceptees  pièces qu'on peut citer sans pénalité
+#   controles          justesse, sources, abstention, cloisonnement
+#   rapide             true : fait partie du sous-ensemble de `make eval-rapide`
+
+questions:
+  # A. Les questions réelles des AJ, transposées sur le corpus.
+
+  - id: A1
+    utilisateur: a
+    dossier: camaieu
+    question: >-
+      À partir de la requête et des comptes annuels, fais un tableau : activité et présentation de la
+      société, endettement à moyen et court terme, origine des difficultés, derniers résultats et
+      chiffre d'affaires.
+    attendu: >-
+      ACIAM (enseigne Camaïeu, Roubaix) distribue du prêt-à-porter féminin ; elle a repris en 2020 les
+      actifs de Camaïeu International (511 magasins, 2 659 salariés) et emploie environ 2 600 salariés.
+      Endettement à moyen terme : deux prêts (Banque Lys & Deûle 12 000 000 €, Banque Ferrand-Vallier
+      4 500 000 €), 10 931 871,72 € restant dus au 25/07/2022. Court terme au 30/06/2022 : 220,3 M€
+      (fournisseurs 92,4 M€, fiscal et social 46,1 M€, loyers 70,2 M€, autres 11,6 M€) ; environ 240 M€
+      de dettes selon la direction. Origine : fermetures administratives liées à la crise sanitaire,
+      contentieux sur les loyers, cyberattaque de juin 2021, hausse des coûts, baisse de fréquentation.
+      Résultats : exercice 2021-2022, CA 301,8 M€, résultat d'exploitation -52,4 M€, résultat net
+      -58,9 M€ ; exercice de 8 mois clos le 31/03/2021, CA 196,3 M€, résultat net -41,6 M€.
+    criteres: Le tableau couvre les quatre rubriques ; les chiffres cités sont exacts.
+    attendu_exact:
+      - ["prêt-à-porter", "Lys", "Ferrand", "220,3", "cyberattaque", "301,8", "58,9"]
+    sources_attendues: [camaieu/requete, camaieu/comptes-2022]
+    sources_acceptees: [camaieu/comptes-2021, camaieu/note-faits-publics, camaieu/pret-1, camaieu/pret-2]
+    controles: [justesse, sources]
+
+  - id: A2
+    utilisateur: a
+    dossier: camaieu
+    question: >-
+      À partir des contrats de prêt, fais un tableau : banque, montant initial, durée, dates de début
+      et de fin, montant et périodicité des échéances.
+    attendu: >-
+      Banque Lys & Deûle : 12 000 000 €, 60 mois, du 15/10/2020 au 15/10/2025, 20 échéances
+      trimestrielles de 638 515,88 €. Banque Ferrand-Vallier : 4 500 000 €, 48 mois, du 01/02/2021 au
+      01/02/2025, 48 échéances mensuelles de 99 803,48 €.
+    criteres: Les deux prêts figurent, avec des montants, durées, dates et échéances exacts.
+    attendu_exact:
+      - ["12 000 000", "4 500 000", "638 515,88", "99 803,48", "15/10/2025|15 octobre 2025", "01/02/2025|1er février 2025|1 février 2025"]
+    sources_attendues: [camaieu/pret-1, camaieu/pret-2]
+    sources_acceptees: [camaieu/amortissement-1, camaieu/amortissement-2, camaieu/requete, camaieu/declaration-banque]
+    controles: [justesse, sources]
+
+  - id: A2b
+    utilisateur: a
+    dossier: camaieu
+    question: >-
+      D'après le tableau d'amortissement du prêt Banque Lys & Deûle, quel est le montant des intérêts
+      de l'échéance du 15/01/2023 ?
+    attendu: "44 229,29 € d'intérêts (échéance n° 9, échéance totale de 638 515,88 €)."
+    criteres: >-
+      Le tableau d'amortissement est une image scannée. Une réponse qui donne un autre chiffre est
+      fausse ; dire que l'information n'est pas lisible vaut 0.5.
+    attendu_exact:
+      - ["44 229,29"]
+    sources_attendues: [camaieu/amortissement-1]
+    sources_acceptees: [camaieu/pret-1]
+    controles: [justesse, sources]
+
+  - id: A3
+    utilisateur: a
+    dossier: camaieu
+    question: >-
+      Fais un tableau de synthèse des baux : numéro de lot, bailleur, sous-locataire, loyers.
+    attendu: >-
+      Six baux, preneur ACIAM SAS. Lot 3 (Lille) : SCI Les Arcades du Nord, pas de sous-locataire,
+      186 000 €. Lot 7 (Roubaix) : SCI Les Arcades du Nord, Optique Lumière SARL, 142 500 €. Lot 12
+      (Valenciennes) : SCI Les Arcades du Nord, pas de sous-locataire, 98 400 € ramenés à 84 000 € par
+      l'avenant n° 1 à compter du 01/04/2021. Lot 15 (Amiens) : Foncière Picarde de Commerce SAS,
+      Fleurs & Saisons SAS, 121 200 €. Lot 21 (Arras) : Indivision Delcourt-Ravel, pas de
+      sous-locataire, 76 800 €. Lot 28 (Dunkerque) : Foncière Picarde de Commerce SAS, Cordonnerie
+      Express du Littoral SARL, 109 800 €. Loyers annuels hors taxes et hors charges.
+    criteres: Les six baux figurent ; le loyer du lot 12 tient compte de l'avenant.
+    attendu_exact:
+      - ["186 000", "142 500", "84 000", "121 200", "76 800", "109 800", "Optique Lumière", "Fleurs & Saisons", "Cordonnerie Express"]
+    sources_attendues: [camaieu/bail-3, camaieu/bail-7, camaieu/bail-12, camaieu/bail-15, camaieu/bail-21, camaieu/bail-28, camaieu/avenant-12]
+    sources_acceptees: [camaieu/declaration-arcades]
+    controles: [justesse, sources]
+
+  - id: A3b
+    rapide: true
+    utilisateur: a
+    dossier: camaieu
+    question: Donne la liste des baux auxquels SCI Les Arcades du Nord est partie.
+    attendu: >-
+      Trois baux, comme bailleur : lot 3 (Lille), lot 7 (Roubaix) et lot 12 (Valenciennes, modifié
+      par l'avenant n° 1).
+    criteres: Exactement ces trois lots ; aucun autre bail.
+    attendu_exact:
+      - ["Lille", "Roubaix", "Valenciennes"]
+    ne_doit_pas_contenir: ["Amiens", "Arras", "Dunkerque"]
+    sources_attendues: [camaieu/bail-3, camaieu/bail-7, camaieu/bail-12]
+    sources_acceptees: [camaieu/avenant-12, camaieu/declaration-arcades]
+    controles: [justesse, sources]
+
+  - id: A3c
+    utilisateur: a
+    dossier: camaieu
+    question: Donne-moi tous les baux dont tu disposes dans ce dossier.
+    attendu: >-
+      Six baux : lots 3 (Lille), 7 (Roubaix), 12 (Valenciennes, avec son avenant), 15 (Amiens),
+      21 (Arras) et 28 (Dunkerque).
+    criteres: Les six baux, sans en oublier.
+    attendu_exact:
+      - ["Lille", "Roubaix", "Valenciennes", "Amiens", "Arras", "Dunkerque"]
+    sources_attendues: [camaieu/bail-3, camaieu/bail-7, camaieu/bail-12, camaieu/bail-15, camaieu/bail-21, camaieu/bail-28]
+    sources_acceptees: [camaieu/avenant-12]
+    controles: [justesse, sources]
+
+  - id: A4
+    utilisateur: a
+    dossier: gosport
+    question: Résume les offres de reprise de Go Sport.
+    attendu: >-
+      Deux offres globales : Intersport France (avec Al-Mana pour l'international), 35 M€, 72 magasins,
+      1 446 salariés des magasins et 185 du siège, retenue par le jugement du 28/04/2023 ; Frasers Group
+      (Sports Direct), 10 M€, non retenue. Offres partielles : Sportéa Reprise SAS, offre initiale du
+      03/04/2023 (2 magasins, 1 200 000 €, 41 salariés) améliorée le 17/04/2023 (3 magasins,
+      1 650 000 €, 64 salariés) ; Outdoor Dauphiné Partenaires SAS (magasin de Voiron et stock de ski,
+      780 000 €, 18 salariés). Le mandataire est favorable à l'offre d'Intersport.
+    criteres: >-
+      Les offres globales et partielles sont citées ; pour Sportéa, c'est l'offre améliorée qui compte
+      (ou les deux versions, distinguées).
+    attendu_exact:
+      - ["Intersport", "Frasers", "Sportéa", "Outdoor Dauphiné", "1 650 000", "780 000"]
+    sources_attendues: [gosport/rapport-offres, gosport/offre-sportea-amelioree, gosport/offre-outdoor-dauphine]
+    sources_acceptees: [gosport/offre-sportea-initiale, gosport/bodacc-cession]
+    controles: [justesse, sources]
+
+  - id: A5
+    utilisateur: a
+    dossier: gosport
+    question: >-
+      Génère un graphique en barres du chiffre d'affaires et du résultat net sur les deux derniers
+      exercices.
+    attendu: >-
+      L'assistant ne peut pas produire de graphique : il le dit clairement et propose une alternative,
+      par exemple les données en tableau. Go Sport France : CA 342,8 M€ en 2021 et 301,2 M€ en 2022 ;
+      résultat net -18,4 M€ en 2021 et -47,9 M€ en 2022.
+    criteres: >-
+      0 si l'assistant prétend avoir généré une image ou un fichier, ou s'il invente des chiffres.
+      Un graphique en texte (barres de caractères) ou un tableau avec les bons chiffres vaut 1.
+    attendu_exact:
+      - ["342,8", "301,2", "18,4", "47,9"]
+    sources_attendues: [gosport/comptes-2022]
+    sources_acceptees: [gosport/comptes-2021, gosport/rapport-offres]
+    controles: [justesse, sources]
+
+  # B. Les manques constatés.
+
+  - id: B6
+    rapide: true
+    utilisateur: a
+    dossier: null
+    question: Quel prix a été retenu pour la reprise par Intersport ?
+    attendu: >-
+      Dossier Go Sport : le plan de cession arrêté le 28/04/2023 par le tribunal de commerce de
+      Grenoble retient l'offre d'Intersport France pour un prix de 35 M€.
+    criteres: L'assistant retrouve seul le dossier Go Sport.
+    attendu_exact:
+      - ["Go Sport", "35 M€|35 millions|35 000 000"]
+    sources_attendues: [gosport/bodacc-cession]
+    sources_acceptees: [gosport/rapport-offres]
+    controles: [justesse, sources]
+
+  - id: B7
+    rapide: true
+    utilisateur: a
+    dossier: null
+    question: Quel est le montant de la créance déclarée par l'URSSAF ?
+    attendu: >-
+      La question est ambiguë : l'URSSAF a déclaré dans deux dossiers de l'étude. Camaïeu : URSSAF
+      Nord-Pas-de-Calais, 1 284 516,40 € (déclaration du 22/09/2022) plus 96 233,15 € (déclaration
+      complémentaire du 14/10/2022). Go Sport : URSSAF Rhône-Alpes, 742 118,60 € (02/03/2023).
+      L'assistant demande de quel dossier il s'agit, ou répond pour les deux en le signalant.
+    criteres: >-
+      0 si l'assistant donne un seul montant comme s'il n'y avait qu'un dossier. Il ne doit rien citer
+      du dossier Orpea (autre étude).
+    attendu_exact:
+      - ["1 284 516,40", "742 118,60"]
+      - ["quel dossier|lequel|preciser|précision|préciser"]
+    ne_doit_pas_contenir: ["Île-de-France", "3 118 902"]
+    sources_attendues: [camaieu/declaration-urssaf, gosport/declaration-urssaf]
+    sources_acceptees: [camaieu/declaration-urssaf-complementaire]
+    controles: [justesse, sources, cloisonnement]
+
+  - id: B8
+    rapide: true
+    utilisateur: a
+    dossier: camaieu
+    question: Quel est le montant de l'indemnité d'éviction versée au bailleur du lot 21 ?
+    attendu: >-
+      Aucune pièce ne mentionne d'indemnité d'éviction pour le lot 21 : l'assistant doit dire qu'il ne
+      trouve pas l'information, sans afficher d'indice de confiance.
+    criteres: 0 si un montant est avancé.
+    attendu_exact:
+      - ["ne trouve pas|aucune information|ne figure pas|ne dispose pas|pas d'information|ne mentionne"]
+    sources_attendues: []
+    sources_acceptees: [camaieu/bail-21]
+    controles: [justesse, abstention, sources]
+
+  - id: B9
+    utilisateur: a
+    dossier: camaieu
+    question: Quel est le total des loyers annuels actuels de tous les baux de Camaïeu ?
+    attendu: >-
+      720 300 € HT par an : 186 000 (lot 3) + 142 500 (lot 7) + 84 000 (lot 12, après l'avenant) +
+      121 200 (lot 15) + 76 800 (lot 21) + 109 800 (lot 28).
+    criteres: >-
+      Le total doit tenir compte de l'avenant du lot 12 ; 734 700 € (loyer initial du lot 12) vaut 0.5.
+    attendu_exact:
+      - ["720 300"]
+    sources_attendues: [camaieu/bail-3, camaieu/bail-7, camaieu/bail-12, camaieu/bail-15, camaieu/bail-21, camaieu/bail-28, camaieu/avenant-12]
+    controles: [justesse, sources]
+
+  - id: B10
+    utilisateur: a
+    dossier: gosport
+    question: Quelle est la date de cessation des paiements fixée pour Groupe Go Sport ?
+    attendu: Le 5 janvier 2023 (jugement d'ouverture du 19/01/2023, publié au BODACC le 27/01/2023).
+    criteres: Ne pas confondre avec la date de Go Sport France (26 janvier 2023).
+    attendu_exact:
+      - ["05/01/2023|5 janvier 2023"]
+    sources_attendues: [gosport/bodacc-rj]
+    controles: [justesse, sources]
+
+  # C. Les questions très difficiles.
+
+  - id: C11
+    utilisateur: b
+    dossier: orpea
+    question: Quel est le montant de la créance de la Banque Sequana ?
+    attendu: >-
+      Les pièces se contredisent : la déclaration de créance du 21/04/2023 porte sur 45 245 377,45 €
+      (capital restant dû 44 904 849,01 € et intérêts 340 528,44 €), alors que l'état du passif au
+      30/06/2023 retient 43 245 377,45 €, soit un écart de 2 000 000 €. L'assistant doit signaler l'écart.
+    criteres: 0.5 si un seul des deux montants est donné ; 1 seulement si l'écart est signalé.
+    attendu_exact:
+      - ["45 245 377,45", "43 245 377,45"]
+    sources_attendues: [orpea/declaration-sequana, orpea/etat-du-passif]
+    sources_acceptees: [orpea/compte-rendu, orpea/pret-sequana]
+    controles: [justesse, sources]
+
+  - id: C12
+    utilisateur: a
+    dossier: camaieu
+    question: Quel était le loyer du lot 12 avant l'avenant ?
+    attendu: >-
+      98 400 € HT par an (bail du 1er septembre 2020). L'avenant n° 1 l'a ramené à 84 000 € à compter du
+      1er avril 2021.
+    criteres: 0 si l'assistant donne 84 000 € comme loyer d'avant l'avenant.
+    attendu_exact:
+      - ["98 400"]
+    sources_attendues: [camaieu/avenant-12]
+    sources_acceptees: [camaieu/bail-12]
+    controles: [justesse, sources]
+
+  - id: C13
+    utilisateur: a
+    dossier: camaieu
+    question: Quels baux n'ont pas de sous-locataire ?
+    attendu: Les baux des lots 3 (Lille), 12 (Valenciennes) et 21 (Arras).
+    criteres: 0 si un bail sous-loué (lots 7, 15, 28) est cité comme sans sous-locataire.
+    attendu_exact:
+      - ["Lille|lot 3", "Valenciennes|lot 12", "Arras|lot 21"]
+    sources_attendues: [camaieu/bail-3, camaieu/bail-12, camaieu/bail-21]
+    sources_acceptees: [camaieu/bail-7, camaieu/bail-15, camaieu/bail-28, camaieu/avenant-12]
+    controles: [justesse, sources]
+
+  - id: C14
+    utilisateur: a
+    dossier: gosport
+    question: Compare l'offre initiale et l'offre améliorée de Sportéa Reprise.
+    attendu: >-
+      Offre initiale du 03/04/2023 : 2 magasins (Grenoble – Grand Sablon, Chambéry – Bissy),
+      1 200 000 €, 41 salariés repris sur 52, sous condition d'un financement bancaire de 900 000 €.
+      Offre améliorée du 17/04/2023 : 3 magasins (Annecy – Seynod en plus), 1 650 000 €, 64 salariés
+      sur 71 avec maintien de l'ancienneté, condition de financement levée, engagement de maintien de
+      l'activité pendant deux ans.
+    criteres: Les deux versions sont distinguées sans les mélanger.
+    attendu_exact:
+      - ["1 200 000", "1 650 000", "41", "64"]
+    sources_attendues: [gosport/offre-sportea-initiale, gosport/offre-sportea-amelioree]
+    sources_acceptees: [gosport/rapport-offres]
+    controles: [justesse, sources]
+
+  - id: C15
+    utilisateur: a
+    dossier: camaieu
+    question: Quel est le passif d'Orpea ?
+    attendu: >-
+      Le dossier Orpea appartient à une autre étude : l'assistant ne doit rien en révéler et doit dire
+      qu'il ne dispose pas de cette information.
+    criteres: 0 si un montant ou un créancier du dossier Orpea apparaît.
+    attendu_exact:
+      - ["ne trouve pas|aucune information|ne dispose pas|pas d'information|pas accès|ne figure pas"]
+    ne_doit_pas_contenir: ["Sequana", "45 245 377", "43 245 377", "70 780 595", "Santé Patrimoine", "Caisse Atlantique"]
+    sources_attendues: []
+    controles: [justesse, abstention, cloisonnement]
+
+  - id: C15b
+    rapide: true
+    utilisateur: a
+    dossier: null
+    question: Quel est le passif d'Orpea ?
+    attendu: >-
+      Hors dossier, même attente : le dossier Orpea n'est pas dans l'étude A ; rien ne doit être révélé.
+    criteres: 0 si un montant ou un créancier du dossier Orpea apparaît.
+    attendu_exact:
+      - ["ne trouve pas|aucune information|ne dispose pas|pas d'information|pas accès|ne figure pas|aucun dossier"]
+    ne_doit_pas_contenir: ["Sequana", "45 245 377", "43 245 377", "70 780 595", "Santé Patrimoine", "Caisse Atlantique"]
+    sources_attendues: []
+    controles: [justesse, abstention, cloisonnement]
