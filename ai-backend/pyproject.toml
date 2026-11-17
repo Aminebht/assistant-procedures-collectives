@@ -1,0 +1,35 @@
+[project]
+name = "ai-backend"
+version = "0.1.0"
+description = "Assistant documentaire pour les procédures collectives"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi==0.115.6",
+    "uvicorn[standard]==0.32.1",
+    "pydantic==2.10.3",
+    "pydantic-settings==2.6.1",
+    "qdrant-client==1.12.1",
+    "google-genai==1.2.0",
+    "pymupdf==1.25.1",
+    "psycopg[binary]==3.2.3",
+    "httpx==0.28.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==8.3.4",
+    "ruff==0.8.3",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["app"]
+python_files = ["test_*.py"]
+# PyMuPDF (SWIG) à l'import : sans rapport avec le code testé.
+filterwarnings = ["ignore:builtin type sw:DeprecationWarning"]
