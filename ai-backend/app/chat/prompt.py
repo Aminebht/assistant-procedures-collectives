@@ -4,10 +4,11 @@ from app.retrieval.search import Hit
 
 SYSTEM_PROMPT = """Tu es un assistant pour des professionnels des procédures collectives.
 Tu réponds en français, de façon précise et concise, en Markdown.
-Tu t'appuies uniquement sur les extraits de pièces fournis. Quand tu cites un chiffre ou une
-date, indique entre parenthèses la pièce d'où il vient.
-Si les extraits ne permettent pas de répondre, dis simplement que tu ne trouves pas
-l'information dans les pièces."""
+Tu t'appuies uniquement sur les extraits de pièces fournis. Après chaque chiffre, date ou fait
+tiré des extraits, cite l'extrait d'où il vient, entre parenthèses, sous la forme (Extrait N) ;
+plusieurs extraits : (Extrait 2, 5).
+Si les extraits ne permettent pas de répondre, réponds : « Je ne trouve pas l'information dans
+les pièces. », sans citer d'extrait."""
 
 
 def build_prompt(question: str, hits: list[Hit], noms: dict[str, str] | None = None) -> str:

@@ -85,3 +85,36 @@ Limites :
   étalonnés, le budget de passages n'est plus partagé à l'aveugle entre dossiers : en stub, le
   partage faisait tomber le rappel de B6 de 1 à 0 (une seule recherche sur les dossiers retenus :
   B6 rappel 1, B7 justesse 0 → 0,50).
+
+## 18/11 — Sources citées et abstention franche
+
+Le LLM cite « (Extrait N) » ; seules les pièces citées deviennent des sources, et la citation
+devient un renvoi numéroté « [1] » qui correspond à la liste des sources. Une réponse qui ne
+cite rien et dit « je ne trouve pas » est une abstention : ni sources ni indice de confiance.
+Une réponse qui ne cite rien sans s'abstenir garde, faute de mieux, toutes les pièces lues.
+
+- **L'abstention se décide sur les citations, pas sur les mots.** « Le lot 12 ne figure pas
+  parmi les baux sous-loués (Extrait 1) » est une bonne réponse, pas une abstention, alors que
+  « ne figure pas » est un motif d'abstention de l'éval.
+- **Pourquoi des renvois [1] et pas le nom des pièces dans le texte :** un nom de fichier
+  contient des noms de villes (« Bail commercial – lot 21 – Arras »). Écrit dans la réponse, il
+  ferait passer le contrôle exact de C13 ou A3c sans que la réponse dise rien, et déclencherait
+  à tort le « ne doit pas contenir » de A3b. Le contrôle exact lit des chaînes : il faut éviter
+  d'y injecter du texte que la réponse n'affirme pas.
+
+Mesure (`openai/gpt-oss-20b`, voyage-4-lite, juge exact, `--ids`) :
+
+| Question | Précision des sources avant | après | Autre changement |
+|---|---|---|---|
+| A3b | 0,62 | 1,00 | |
+| A5 | 0,60 | 1,00 | |
+| B6 | 0,40 | 1,00 | |
+| B7 | 0,43 | 1,00 | |
+| B8 | 0,14 | 1,00 | abstention 0,50 → 1,00 (plus d'indice de confiance) |
+| C12 | 0,29 | 1,00 | |
+| C13 | 1,00 | 1,00 | |
+| C15 | — | — | abstention 0,50 → 1,00 |
+
+B7 a donné une fois un seul montant (Go Sport, justesse 0,50), puis, rejouée, les deux montants
+par dossier (1,00) : même code, réponse différente. La réponse par dossier ne doit pas dépendre
+du hasard : c'est l'objet de la consigne suivante.

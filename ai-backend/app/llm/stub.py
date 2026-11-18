@@ -18,4 +18,5 @@ class StubProvider:
             return "Je ne trouve pas la réponse dans les pièces du dossier."
         passage = " ".join(match.group(1).split())
         header = "(Mode stub, sans LLM.) Extrait le plus proche de la question :"
-        return f"{header}\n\n> {passage[:600]}"
+        # Il recopie l'extrait 1 : il le cite, comme la consigne le demande au LLM.
+        return f"{header}\n\n> {passage[:600]} (Extrait 1)"

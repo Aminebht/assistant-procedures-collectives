@@ -5,13 +5,14 @@ Hors dossier : le choix du ou des dossiers se fait sans LLM (`app/chat/routage.p
 même recherche, avec le même vecteur de question, dans les dossiers retenus (budget de passages
 partagé entre eux). Aucun dossier pertinent : réponse d'abstention fixe, sans appel au LLM.
 
-L'indice de confiance est la moyenne des scores de similarité des passages retenus, ramenée
-entre 0 et 1, et toutes les pièces retenues sont renvoyées comme sources.
+Sources : les pièces que la réponse cite (`app/chat/citations.py`). Une abstention n'a ni
+sources ni indice de confiance. L'indice de confiance est la moyenne des scores de similarité
+des passages retenus, ramenée entre 0 et 1.
 """
 
 from statistics import fmean
 
-from app.chat import routage
+from app.chat import citations, routage
 from app.chat.prompt import SYSTEM_PROMPT, build_prompt
 from app.chat.schemas import AnswerRequest, AnswerResponse, Source
 from app.config import get_settings
@@ -70,6 +71,17 @@ def answer_question(
     dossiers_cherches = retenus[: settings.routage_plafond]
     hits = passages(query, request.etude_id, dossiers_cherches, settings.top_k, partager=partager)
     answer = provider.complete(SYSTEM_PROMPT, build_prompt(request.question, hits, noms))
+    cited = citations.citer(answer, hits)
+    if cited.sources:
+        # Seules les pièces citées sont des sources ; les renvois [n] remplacent « Extrait n ».
+        return AnswerResponse(
+            answer=cited.texte,
+            confidence=confidence(hits, dense=embedder is not None),
+            sources=cited.sources,
+        )
+    if citations.est_abstention(answer):
+        return AnswerResponse(answer=answer, confidence=None, sources=[])
+    # Réponse sans citation (consigne mal suivie) : toutes les pièces lues, plutôt qu'aucune.
     return AnswerResponse(
         answer=answer,
         confidence=confidence(hits, dense=embedder is not None),
