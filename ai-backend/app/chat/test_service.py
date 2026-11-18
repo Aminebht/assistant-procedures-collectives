@@ -366,3 +366,17 @@ def test_portfolio_filters_are_checked_against_the_schema():
     schema = service.metier.PORTEFEUILLE["creances_du_portefeuille"]["properties"]
     assert schema["creancier"]["type"] == ["string", "null"]
     assert None in schema["nature"]["enum"]
+
+
+class AnalyseEnPanne(PortefeuilleLLM):
+    def choose_tools(self, system, prompt, tools):
+        from app.ratelimit import QuotaExhausted
+
+        raise QuotaExhausted("Groq : quota du fournisseur atteint")
+
+
+def test_a_failing_scope_analysis_never_blocks_the_answer(monkeypatch):
+    fake_routing(monkeypatch, scores={"c": 0.30, "g": 0.25})
+    llm = AnalyseEnPanne([])
+    reponse = answer_question(AnswerRequest(question="Passif d'Orpea ?", etude_id="a"), llm, None)
+    assert reponse.answer == ABSTENTION_PORTEFEUILLE  # comme avant l'analyse : sans LLM

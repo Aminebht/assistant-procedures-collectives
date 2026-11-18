@@ -19,6 +19,8 @@ n'a pas non plus de sources.
 import logging
 from decimal import Decimal
 
+import httpx
+
 from app.chat import citations, routage, verification
 from app.chat.prompt import (
     CONSIGNE_OUTILS,
@@ -32,6 +34,7 @@ from app.config import get_settings
 from app.embeddings import EmbeddingProvider
 from app.llm import LLMProvider
 from app.llm.base import ToolCallingProvider
+from app.ratelimit import QuotaExhausted
 from app.retrieval.search import (
     Hit,
     QueryVector,
@@ -121,7 +124,14 @@ def answer_question(
             demande = question_outils(
                 request.question, [noms[d] for d in dossiers_cherches], portefeuille=portefeuille
             )
-            for nom, arguments in provider.choose_tools(CONSIGNE_OUTILS, demande, outils):
+            try:
+                choix = provider.choose_tools(CONSIGNE_OUTILS, demande, outils)
+            except (QuotaExhausted, httpx.HTTPError) as exc:
+                # L'analyse est un plus : en panne (quota, fournisseur), on continue sans outil,
+                # comme avant elle ; une question sans dossier pertinent s'abstient sans LLM.
+                log.warning("analyse de la portée impossible : %s", type(exc).__name__)
+                choix = []
+            for nom, arguments in choix:
                 executer(nom, arguments)
             # Noms des outils seulement : ni la question ni les données dans les journaux.
             log.info("outils proposés=%d appelés=%s", len(outils), executer.appels or "-")

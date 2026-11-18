@@ -390,6 +390,55 @@ Reste de la limite du README : l'historique est affiché, mais chaque question p
 seule à l'IA. Une question de suite (« et pour Go Sport ? ») n'a pas le contexte des échanges
 précédents.
 
+## 18/11 — Analyse de la portée : un dossier, quelques dossiers, tout le portefeuille
+
+« Liste les créances par dossier » doit couvrir **tous** les dossiers, mais le vote des dossiers
+n'en retient que trois au plus : il est fait pour chercher dans le texte des pièces, pas pour
+une question d'agrégat. Une première idée (les deux voies, pièces et données, toujours lancées
+en parallèle) mélangeait les passages de trois dossiers au tableau de tout le portefeuille.
+Retenu : **analyser d'abord la portée de la question**.
+
+- **Dossier nommé ou page de dossier** (décidé par le code) : le pipeline du dossier, inchangé.
+- **Sinon**, un appel court au LLM, sur la question seule, choisit les outils ; choisir un outil
+  de portefeuille fait de la question une **question de portefeuille** : le rédacteur ne reçoit
+  que les données de tous les dossiers, et les mots absents sont vérifiés sur tout le
+  portefeuille.
+- **Repli** : un outil de portefeuille qui ne renvoie rien ramène au vote des dossiers. L'abstention
+  fixe n'intervient plus que si aucun dossier ne passe le plancher et qu'aucun outil de
+  portefeuille ne répond.
+
+Quatre outils de portefeuille, en SQL sur tous les dossiers actifs de l'étude, l'étude imposée
+par le code : `creances_du_portefeuille` (chaque déclaration, puis un total par dossier et par
+nature ; filtres créancier, nature, montant), `dossiers_du_portefeuille` (procédure, tribunal,
+dates, pièces), `declarations_hors_delai` (après le délai de droit commun, « à vérifier »),
+`pieces_manquantes` (dossiers sans pièce d'un type). Au-delà de 50 lignes, des totaux. La liste
+des dossiers et les pièces manquantes viennent de la plateforme, pas d'une pièce : citables,
+jamais affichées comme source.
+
+Vérifié en SQL avant d'écrire les réponses attendues : une seule déclaration tardive, la
+complémentaire de l'URSSAF dans Camaïeu (14/10/2022, délai au 10/10/2022) ; ni Camaïeu ni Go
+Sport n'ont d'état du passif.
+
+Mesures (`openai/gpt-oss-20b`) :
+
+- **Décisions de l'analyseur**, deux passes, onze questions depuis l'accueil : les questions de
+  portefeuille choisissent le bon outil avec les bons filtres (`procedure:
+  liquidation_judiciaire`, `type_piece: etat_du_passif`, `creancier: URSSAF`) ; prix de cession
+  et passif d'Orpea : aucun outil. Pimkie a une fois déclenché `creances_du_portefeuille`
+  filtré sur « Pimkie » : aucune ligne, donc repli sur le pipeline normal, qui s'abstient.
+- **Un bug trouvé ainsi** : gpt-oss remplit les filtres facultatifs de `null` ; le schéma ne
+  l'autorisant pas, Groq refusait tout l'appel (400) et « Liste les créances par dossier »
+  n'appelait aucun outil. Filtres facultatifs nullables : la question appelle l'outil sur deux
+  passes.
+- **Jeu `eval/portefeuille.yaml`** (`make eval SET=eval/portefeuille.yaml`), six questions dont
+  une posée par l'étude B : **6 sur 6 à 1,00** (justesse, sources, cloisonnement), chacune avec
+  le bon outil.
+- **Robustesse** : le quota journalier du 20b s'est épuisé pendant la mesure des pièges. Les
+  abstentions sans LLM (C15b, P4) échouaient alors, puisque l'analyse passe désormais avant.
+  Correction : une analyse en panne est ignorée, la réponse continue sans outil. Vérifié avec
+  le quota épuisé : C15b et P4 reviennent à 1,00.
+- **À rejouer** quand le quota du 20b se reconstitue : P1 à P3, B6 et B7.
+
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
 L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels

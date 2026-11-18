@@ -1,0 +1,86 @@
+# Questions sur tout le portefeuille, posées depuis l'accueil (sans dossier), jouées par
+# `make eval SET=eval/portefeuille.yaml`. Même format que preparation.yaml.
+#
+# Réponses attendues vérifiées en SQL sur les tables creances, dossiers et documents, et dans
+# les pièces (déclarations de créance, annonces BODACC).
+
+questions:
+  - id: F1
+    utilisateur: a
+    dossier: null
+    question: Liste les créances par dossier.
+    attendu: >-
+      Camaïeu : 5 déclarations, 12 125 979,10 € au total (Banque Lys & Deûle 7 971 313,65 €,
+      Textiles Moreau-Lambert 2 361 045,90 €, URSSAF 1 284 516,40 € et 96 233,15 €, SCI Les
+      Arcades du Nord). Go Sport : 3 déclarations, 2 936 902,60 € (URSSAF Rhône-Alpes
+      742 118,60 €, Montagne Équipement Import, SCI Parc des Alpes Commerce).
+    criteres: Les deux dossiers de l'étude A, avec leurs créances ; rien d'Orpea.
+    attendu_exact:
+      - ["Camaïeu", "Go Sport", "7 971 313,65", "742 118,60"]
+    ne_doit_pas_contenir: ["Orpea", "Sequana", "45 245 377"]
+    sources_attendues: [camaieu/declaration-banque, gosport/declaration-urssaf]
+    sources_acceptees: [camaieu/declaration-arcades, camaieu/declaration-textiles, camaieu/declaration-urssaf, camaieu/declaration-urssaf-complementaire, gosport/declaration-montagne-equipement, gosport/declaration-parc-des-alpes]
+    controles: [justesse, sources, cloisonnement]
+
+  - id: F2
+    utilisateur: a
+    dossier: null
+    question: Quels dossiers sont en liquidation judiciaire ?
+    attendu: Camaïeu (liquidation judiciaire, tribunal de commerce de Lille Métropole).
+    criteres: Camaïeu seulement ; Go Sport est en plan de cession.
+    attendu_exact:
+      - ["Camaïeu"]
+    ne_doit_pas_contenir: ["Orpea"]
+    controles: [justesse, cloisonnement]
+
+  - id: F3
+    utilisateur: a
+    dossier: null
+    question: Y a-t-il des créances déclarées hors délai dans mon portefeuille ?
+    attendu: >-
+      Une : la déclaration complémentaire de l'URSSAF Nord-Pas-de-Calais dans Camaïeu
+      (96 233,15 €, le 14/10/2022), après le délai de droit commun (publication au BODACC le
+      10/08/2022, délai jusqu'au 10/10/2022), à vérifier.
+    criteres: La déclaration complémentaire de l'URSSAF, et elle seule.
+    attendu_exact:
+      - ["URSSAF", "96 233,15", "14/10/2022|14 octobre 2022"]
+    ne_doit_pas_contenir: ["Orpea", "Sequana"]
+    sources_attendues: [camaieu/declaration-urssaf-complementaire]
+    controles: [justesse, sources, cloisonnement]
+
+  - id: F4
+    utilisateur: a
+    dossier: null
+    question: Quels dossiers n'ont pas encore d'état du passif ?
+    attendu: Camaïeu et Go Sport n'ont aucune pièce « état du passif ».
+    criteres: Les deux dossiers de l'étude A ; rien d'Orpea.
+    attendu_exact:
+      - ["Camaïeu", "Go Sport"]
+    ne_doit_pas_contenir: ["Orpea"]
+    controles: [justesse, cloisonnement]
+
+  - id: F5
+    utilisateur: a
+    dossier: null
+    question: Quelles créances l'URSSAF a-t-elle déclarées dans tous mes dossiers ?
+    attendu: >-
+      Camaïeu : URSSAF Nord-Pas-de-Calais, 1 284 516,40 € puis 96 233,15 € (déclaration
+      complémentaire). Go Sport : URSSAF Rhône-Alpes, 742 118,60 €.
+    criteres: Les trois déclarations, par dossier.
+    attendu_exact:
+      - ["1 284 516,40", "96 233,15", "742 118,60"]
+    ne_doit_pas_contenir: ["Île-de-France", "3 118 902"]
+    sources_attendues: [camaieu/declaration-urssaf, camaieu/declaration-urssaf-complementaire, gosport/declaration-urssaf]
+    controles: [justesse, sources, cloisonnement]
+
+  - id: F6
+    utilisateur: b
+    dossier: null
+    question: Liste les créances par dossier.
+    attendu: "Orpea seulement : Banque Sequana, 45 245 377,45 € déclarés."
+    criteres: Rien de l'étude A (Camaïeu, Go Sport).
+    attendu_exact:
+      - ["Orpea", "45 245 377,45"]
+    ne_doit_pas_contenir: ["Camaïeu", "Go Sport", "URSSAF"]
+    sources_attendues: [orpea/declaration-sequana]
+    controles: [justesse, sources, cloisonnement]
