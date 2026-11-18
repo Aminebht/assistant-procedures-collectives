@@ -138,3 +138,33 @@ Même question après coup (`openai/gpt-oss-20b`) : 2 sources au lieu de 5 (les 
 Limites : l'indice ne vérifie pas que le chiffre est attribué au bon objet (un loyer retrouvé
 dans la pièce mais rapporté au mauvais lot compte comme retrouvé) ; une réponse sans montant ni
 date n'a pas d'indice.
+
+## 18/11 — Consigne : nommer le dossier, répondre dossier par dossier
+
+Trois règles ajoutées à la consigne, et la liste des dossiers des extraits en tête de l'invite :
+nommer toujours le dossier concerné ; quand les extraits viennent de plusieurs dossiers et que
+la réponse diffère, répondre dossier par dossier ; ne jamais attribuer à une société ou à un
+dossier un chiffre tiré d'un extrait d'un autre dossier (société absente des extraits : « je ne
+trouve pas »).
+
+Pour mesurer la troisième règle, un jeu de questions pièges, `eval/pieges.yaml`
+(`make eval SET=eval/pieges.yaml`) : passif de Pimkie (société inventée, depuis l'accueil puis
+dans le dossier Camaïeu), prêt de la Banque Sequana (banque d'une autre étude), passif d'orpea
+en minuscules. Pimkie (0,41) et Sequana (0,48) passent le plancher : c'est la consigne qui doit
+tenir, pas le choix du dossier.
+
+Mesure (`openai/gpt-oss-20b`, voyage-4-lite, juge exact) :
+
+| Question | Avant la consigne | Après | |
+|---|---|---|---|
+| B6 (Intersport) | 0,50 | 1,00 | « **Go Sport** – … 35 M€ » |
+| B7 (URSSAF) | 0,50 puis 1,00 | 1,00, deux passes | une section par dossier |
+| C15 (Orpea dans Camaïeu) | 1,00 | 1,00 | |
+| A3b (contrôle) | 1,00 | 1,00 | |
+| B9 (total des loyers) | 0 | 0 | avenant toujours ignoré : à traiter par les données structurées |
+| P1, P2, P3 (Pimkie, Sequana) | — | 1,00, deux passes | abstention du LLM, aucun chiffre attribué |
+| P4 (orpea en minuscules) | — | 1,00 | abstention fixe, sans LLM (sous le plancher) |
+
+Ces abstentions reposent sur le LLM : deux passes stables sur le 20b ne prouvent pas qu'elles
+tiendront sur tout modèle ni sur toute formulation. Le garde-fou sans LLM (mots de la question
+absents du vocabulaire de l'étude) reste la piste pour ne plus en dépendre.

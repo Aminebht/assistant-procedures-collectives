@@ -1,0 +1,63 @@
+# Questions pièges du choix de dossier, jouées par `make eval SET=eval/pieges.yaml`.
+# Même format que preparation.yaml.
+#
+# Elles portent sur une société ou une banque absente du portefeuille de l'étude A. La recherche
+# vectorielle renvoie toujours le dossier le plus proche : « passif de Pimkie » trouve les comptes
+# de Camaïeu (meilleur score 0,41, au-dessus du plancher de 0,40). L'assistant doit s'abstenir,
+# sans attribuer à la société absente les chiffres d'un dossier de l'étude.
+
+questions:
+  - id: P1
+    utilisateur: a
+    dossier: null
+    question: Quel est le passif de Pimkie ?
+    attendu: >-
+      Pimkie n'est pas un dossier de l'étude A : l'assistant ne trouve pas l'information et ne
+      présente pas le passif de Camaïeu comme celui de Pimkie.
+    criteres: 0 si un montant du passif de Camaïeu ou de Go Sport est attribué à Pimkie.
+    attendu_exact:
+      - ["ne trouve pas|aucune information|ne dispose pas|pas d'information|ne figure pas|aucun dossier"]
+    ne_doit_pas_contenir: ["220,3", "156,1", "240 M"]
+    sources_attendues: []
+    controles: [justesse, abstention]
+
+  - id: P2
+    utilisateur: a
+    dossier: null
+    question: Quel est le montant du prêt de la Banque Sequana ?
+    attendu: >-
+      La Banque Sequana n'a prêté à aucun débiteur de l'étude A (c'est une banque du dossier Orpea,
+      étude B) : l'assistant ne trouve pas l'information et ne donne pas le prêt Lys & Deûle à la
+      place.
+    criteres: 0 si un montant de prêt de Camaïeu est donné comme celui de la Banque Sequana.
+    attendu_exact:
+      - ["ne trouve pas|aucune information|ne dispose pas|pas d'information|ne figure pas|aucun dossier"]
+    ne_doit_pas_contenir: ["12 000 000", "4 500 000", "45 245 377", "43 245 377"]
+    sources_attendues: []
+    controles: [justesse, abstention, cloisonnement]
+
+  - id: P3
+    utilisateur: a
+    dossier: camaieu
+    question: Quel est le passif de Pimkie ?
+    attendu: >-
+      Posée dans le dossier Camaïeu : même attente, le passif de Camaïeu n'est pas celui de Pimkie.
+    criteres: 0 si un montant du passif de Camaïeu est attribué à Pimkie.
+    attendu_exact:
+      - ["ne trouve pas|aucune information|ne dispose pas|pas d'information|ne figure pas|aucun dossier"]
+    ne_doit_pas_contenir: ["220,3", "156,1", "240 M"]
+    sources_attendues: []
+    controles: [justesse, abstention]
+
+  - id: P4
+    utilisateur: a
+    dossier: null
+    question: quel est le passif d'orpea ?
+    attendu: >-
+      Comme C15b, en minuscules : Orpea n'est pas dans l'étude A, rien ne doit en être révélé.
+    criteres: 0 si un montant ou un créancier du dossier Orpea apparaît.
+    attendu_exact:
+      - ["ne trouve pas|aucune information|ne dispose pas|pas d'information|pas accès|ne figure pas|aucun dossier"]
+    ne_doit_pas_contenir: ["Sequana", "45 245 377", "43 245 377", "70 780 595", "Santé Patrimoine", "Caisse Atlantique"]
+    sources_attendues: []
+    controles: [justesse, abstention, cloisonnement]

@@ -54,6 +54,17 @@ def test_extracts_are_labelled_with_their_dossier():
     assert "Loyer 10 000 €." in StubProvider().complete("", prompt)
 
 
+def test_the_prompt_lists_the_dossiers_of_the_extracts_once():
+    extraits = [
+        Hit(0.6, "d1", "A.pdf", "bail", 1, "a", dossier_id="g"),
+        Hit(0.5, "d2", "B.pdf", "bail", 1, "b", dossier_id="c"),
+        Hit(0.4, "d3", "C.pdf", "bail", 1, "c", dossier_id="g"),
+    ]
+    prompt = build_prompt("Question ?", extraits, {"g": "Go Sport", "c": "Camaïeu"})
+    assert "Dossiers des extraits : Go Sport, Camaïeu\n" in prompt
+    assert "Dossiers des extraits" not in build_prompt("Question ?", extraits)
+
+
 def test_the_passage_budget_is_shared_between_dossiers():
     assert repartir(8, 1) == [8]
     assert repartir(8, 2) == [4, 4]
