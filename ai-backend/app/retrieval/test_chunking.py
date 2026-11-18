@@ -1,6 +1,13 @@
 import pymupdf
 
-from app.retrieval.chunking import Tableau, chunk_blocs, chunk_text, page_blocs, page_text
+from app.retrieval.chunking import (
+    Tableau,
+    Titre,
+    chunk_blocs,
+    chunk_text,
+    page_blocs,
+    page_text,
+)
 from app.retrieval.lexical import sparse_vector, tokenize
 
 
@@ -126,3 +133,51 @@ def test_a_bordered_table_is_read_cell_by_cell(tmp_path):
     ]
     # Ordre de lecture : le texte d'avant, le tableau, le texte d'après.
     assert [type(b) for b in blocs] == [str, Tableau, str]
+
+
+PIECE = Titre(1, "Rapport sur les offres")
+OFFRES_RECUES = Titre(2, "3. Les offres reçues")
+AVIS = Titre(2, "4. Avis")
+
+
+def test_each_passage_starts_with_its_context():
+    texte = "Une vingtaine d'offres ont été déposées. " * 4
+    chunks = chunk_blocs([PIECE, OFFRES_RECUES, texte, OFFRES], max_chars=200)
+    # Pas de passage fait seulement de titres : ils restent avec leur texte.
+    assert chunks[0].startswith("Rapport sur les offres\n3. Les offres reçues\nUne vingtaine")
+    assert all(c.startswith("Rapport sur les offres › 3. Les offres reçues\n") for c in chunks[1:])
+
+
+def test_a_heading_opening_a_passage_replaces_its_sibling_in_the_context():
+    chunks = chunk_blocs([PIECE, OFFRES_RECUES, "x " * 90, AVIS, "Avis favorable."], max_chars=200)
+    assert chunks[-1] == "Rapport sur les offres\n4. Avis\nAvis favorable."
+
+
+def test_a_heading_is_never_left_at_the_end_of_a_passage():
+    chunks = chunk_blocs([PIECE, "y " * 95, AVIS, "z " * 50], max_chars=200)
+    assert not any(c.endswith("4. Avis") for c in chunks)
+    assert any("\n4. Avis\nz" in c for c in chunks)
+
+
+def test_the_context_carries_over_to_the_next_page():
+    contexte: list[Titre] = []
+    chunk_blocs([PIECE, OFFRES_RECUES, "Première page."], contexte=contexte)
+    suite = chunk_blocs(["Deuxième page."], contexte=contexte)
+    assert suite == ["Rapport sur les offres › 3. Les offres reçues\nDeuxième page."]
+
+
+def test_a_bold_larger_line_is_read_as_a_heading(tmp_path):
+    chemin = tmp_path / "piece.pdf"
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_htmlbox(
+            pymupdf.Rect(50, 60, 550, 800),
+            "<h1>Rapport sur les offres</h1><h2>3. Les offres reçues</h2>"
+            "<p>Une vingtaine d'offres. <b>Gras court</b></p>",
+            css="body { font-size: 10pt; } h1 { font-size: 15pt; } h2 { font-size: 12pt; }",
+        )
+        doc.save(chemin)
+    with pymupdf.open(chemin) as doc:
+        blocs = page_blocs(doc[0])
+    assert blocs[:2] == [PIECE, OFFRES_RECUES]
+    assert isinstance(blocs[2], str) and "Gras court" in blocs[2]

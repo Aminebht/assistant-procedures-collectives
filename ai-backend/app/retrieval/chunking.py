@@ -27,7 +27,16 @@ class Tableau:
         return "\n".join([self.entete, *(self.lignes if lignes is None else lignes)])
 
 
-Bloc = str | Tableau
+@dataclass(frozen=True)
+class Titre:
+    """Un titre de la pièce : niveau 1 pour la pièce, 2 pour une section, 3 pour une
+    sous-section."""
+
+    niveau: int
+    texte: str
+
+
+Bloc = str | Tableau | Titre
 
 
 def chunk_text(text: str, max_chars: int = 700, overlap: int = 100) -> list[str]:
@@ -35,19 +44,36 @@ def chunk_text(text: str, max_chars: int = 700, overlap: int = 100) -> list[str]
     return chunk_blocs(text.split("\n\n"), max_chars, overlap)
 
 
-def chunk_blocs(blocs: list[Bloc], max_chars: int = 700, overlap: int = 100) -> list[str]:
+def chunk_blocs(
+    blocs: list[Bloc],
+    max_chars: int = 700,
+    overlap: int = 100,
+    contexte: list[Titre] | None = None,
+) -> list[str]:
     """Regroupe paragraphes et tableaux en passages d'au plus `max_chars` caractères.
 
     Un paragraphe trop long est coupé entre ses phrases ; une phrase trop longue, entre ses mots,
     avec `overlap` caractères repris d'un morceau au suivant. Jamais au milieu d'un mot. Un
     tableau trop long est coupé entre ses lignes, et chaque morceau commence par son en-tête.
+
+    Chaque passage commence par son contexte : le titre de la pièce et celui de la section en
+    cours (« Rapport du mandataire sur les offres › 3. Les offres reçues »), sans répéter un titre
+    qui ouvre déjà le passage. Un passage du milieu d'une pièce dit ainsi d'où il vient, pour la
+    recherche comme pour le LLM. `contexte` (les titres en cours) passe d'une page à la suivante.
     """
-    # (séparateur, morceau) : les phrases d'un même paragraphe restent sur une ligne ; un
-    # paragraphe ou un morceau de tableau en ouvre une.
-    morceaux: list[tuple[str, str]] = []
+    titres = contexte if contexte is not None else []
+    # (séparateur, texte, contexte du morceau, est un titre) : les phrases d'un même paragraphe
+    # restent sur une ligne ; un paragraphe, un titre ou un morceau de tableau en ouvre une.
+    morceaux: list[tuple[str, str, str, bool]] = []
     for bloc in blocs:
+        if isinstance(bloc, Titre):
+            # Un titre qui ouvre un passage remplace sa section, et celles de même niveau.
+            parents = [t for t in titres if t.niveau < bloc.niveau]
+            morceaux.append(("\n", bloc.texte, _chemin(parents), True))
+            titres[:] = [*parents, bloc]
+            continue
         if isinstance(bloc, Tableau):
-            morceaux += [("\n", t) for t in _tranches(bloc, max_chars)]
+            morceaux += [("\n", t, _chemin(titres), False) for t in _tranches(bloc, max_chars)]
             continue
         paragraph = " ".join(bloc.split())
         if not paragraph:
@@ -55,20 +81,38 @@ def chunk_blocs(blocs: list[Bloc], max_chars: int = 700, overlap: int = 100) -> 
         pieces = (
             [paragraph] if len(paragraph) <= max_chars else _morceaux(paragraph, max_chars, overlap)
         )
-        morceaux += [(" " if k else "\n", piece) for k, piece in enumerate(pieces)]
+        chemin = _chemin(titres)
+        morceaux += [(" " if k else "\n", piece, chemin, False) for k, piece in enumerate(pieces)]
 
     chunks: list[str] = []
-    current = ""
-    for separateur, piece in morceaux:
-        candidate = f"{current}{separateur}{piece}" if current else piece
-        if len(candidate) > max_chars and current:
-            chunks.append(current)
-            current = piece
-        else:
-            current = candidate
-    if current:
-        chunks.append(current)
+    courant: list[tuple[str, str, str, bool]] = []
+
+    def longueur(liste: list) -> int:
+        return len("".join(sep + texte for sep, texte, _, _ in liste)) - 1
+
+    def emettre(liste: list) -> None:
+        corps = liste[0][1] + "".join(sep + texte for sep, texte, _, _ in liste[1:])
+        chunks.append(f"{liste[0][2]}\n{corps}" if liste[0][2] else corps)
+
+    for morceau in morceaux:
+        if courant and longueur([*courant, morceau]) > max_chars:
+            # Un titre en fin de passage partirait sans son texte : il ouvre le suivant. Pas de
+            # passage fait seulement de titres : ils restent avec leur texte, quitte à dépasser.
+            suite = []
+            while courant and courant[-1][3]:
+                suite.insert(0, courant.pop())
+            if courant:
+                emettre(courant)
+            courant = suite
+        courant.append(morceau)
+    if courant:
+        emettre(courant)
     return chunks
+
+
+def _chemin(titres: list[Titre]) -> str:
+    # « › » : les titres eux-mêmes contiennent des tirets (« Article 4 — Loyer »).
+    return " › ".join(t.texte for t in titres)
 
 
 def _tranches(tableau: Tableau, max_chars: int) -> list[str]:
@@ -131,9 +175,11 @@ def _morceaux(paragraph: str, max_chars: int, overlap: int) -> list[str]:
 def pdf_passages(path: str) -> list[Passage]:
     """Passages d'un PDF, page par page. Seul le texte est lu : les images sont ignorées."""
     passages: list[Passage] = []
+    contexte: list[Titre] = []  # titres en cours, d'une page à la suivante
     with pymupdf.open(path) as doc:
         for page_number, page in enumerate(doc, start=1):
-            passages.extend(Passage(page_number, c) for c in chunk_blocs(page_blocs(page)))
+            chunks = chunk_blocs(page_blocs(page), contexte=contexte)
+            passages.extend(Passage(page_number, c) for c in chunks)
     return passages
 
 
@@ -145,13 +191,20 @@ MARGE_HAUTE = 50.0
 # de son texte reste avec lui.
 ECART_PARAGRAPHE = 0.6
 
+# Un titre est en gras et plus grand que le texte courant (10 pt) : 15 pt pour la pièce, 12 pour
+# une section, 10,5 pour une sous-section.
+TAILLE_TITRE = 10.4
+
 # Un mot de la page : (x0, y0, x1, y1, texte, ...), comme `page.get_text("words")`.
 Mot = tuple
 
 
 def page_text(page: pymupdf.Page) -> str:
     """Le texte d'une page tel que le découpage le lit (voir `page_blocs`)."""
-    return "\n\n".join(b.texte() if isinstance(b, Tableau) else b for b in page_blocs(page))
+    return "\n\n".join(
+        b if isinstance(b, str) else b.texte() if isinstance(b, Tableau) else b.texte
+        for b in page_blocs(page)
+    )
 
 
 def page_blocs(page: pymupdf.Page) -> list[Bloc]:
@@ -162,14 +215,20 @@ def page_blocs(page: pymupdf.Page) -> list[Bloc]:
     lu par position (« 1 650test000 € ») : les mots des lignes qui ne sont pas horizontales sont
     écartés. Les tableaux (`find_tables`, sur les traits de la page) sont lus cellule par cellule :
     lu par lignes, le texte d'une cellule sur deux lignes se mêle à celui des cellules voisines.
-    Les autres mots sont regroupés en lignes, et les lignes en paragraphes.
+    Les autres mots sont regroupés en lignes, et les lignes en paragraphes ; une ligne en gras,
+    plus grande que le texte courant, est un titre.
     """
-    exclues = {
-        (bloc["number"], i)
-        for bloc in page.get_text("dict", flags=TEXT_FLAGS)["blocks"]
-        for i, ligne in enumerate(bloc.get("lines", []))
-        if ligne["dir"] != (1.0, 0.0) or ligne["bbox"][3] < MARGE_HAUTE
-    }
+    exclues: set[tuple[int, int]] = set()
+    niveaux: dict[tuple[int, int], int] = {}
+    for bloc in page.get_text("dict", flags=TEXT_FLAGS)["blocks"]:
+        for i, ligne in enumerate(bloc.get("lines", [])):
+            cle = (bloc["number"], i)
+            if ligne["dir"] != (1.0, 0.0) or ligne["bbox"][3] < MARGE_HAUTE:
+                exclues.add(cle)
+            spans = [s for s in ligne["spans"] if s["text"].strip()]
+            if spans and all(s["flags"] & 16 and s["size"] >= TAILLE_TITRE for s in spans):
+                taille = spans[0]["size"]
+                niveaux[cle] = 1 if taille >= 14 else 2 if taille >= 11.5 else 3
     mots = [w for w in page.get_text("words", flags=TEXT_FLAGS) if (w[5], w[6]) not in exclues]
 
     blocs: list[tuple[float, Bloc]] = []
@@ -186,15 +245,37 @@ def page_blocs(page: pymupdf.Page) -> list[Bloc]:
 
     lignes = _lignes(mots)
     paragraphe: list[dict] = []
+
+    def clore() -> None:
+        if paragraphe:
+            blocs.append((paragraphe[0]["haut"], "\n".join(_ligne(x) for x in paragraphe)))
+            paragraphe.clear()
+
     for i, ligne in enumerate(lignes):
+        niveau = min((niveaux.get(c, 0) for c in ligne["cles"]), default=0)
+        if niveau:
+            clore()
+            dernier = blocs[-1][1] if blocs else None
+            avant = lignes[i - 1] if i else None
+            if (
+                isinstance(dernier, Titre)
+                and dernier.niveau == niveau
+                and avant is not None
+                and ligne["haut"] - avant["bas"]
+                <= ECART_PARAGRAPHE * (avant["bas"] - avant["haut"])
+                and dernier.texte.endswith(_ligne(avant))
+            ):
+                # Un titre sur deux lignes qui se suivent : un seul titre.
+                blocs[-1] = (blocs[-1][0], Titre(niveau, f"{dernier.texte} {_ligne(ligne)}"))
+            else:
+                blocs.append((ligne["haut"], Titre(niveau, _ligne(ligne))))
+            continue
         if paragraphe:
             avant = lignes[i - 1]
             if ligne["haut"] - avant["bas"] > ECART_PARAGRAPHE * (avant["bas"] - avant["haut"]):
-                blocs.append((paragraphe[0]["haut"], "\n".join(_ligne(x) for x in paragraphe)))
-                paragraphe = []
+                clore()
         paragraphe.append(ligne)
-    if paragraphe:
-        blocs.append((paragraphe[0]["haut"], "\n".join(_ligne(x) for x in paragraphe)))
+    clore()
     return [bloc for _, bloc in sorted(blocs, key=lambda b: b[0])]
 
 
@@ -209,13 +290,24 @@ def _dans(mots: list[Mot], cadre: pymupdf.Rect) -> list[Mot]:
 def _lignes(mots: list[Mot]) -> list[dict]:
     """Lignes visuelles : des mots dont le milieu est à la même hauteur, d'un bloc ou d'un autre."""
     lignes: list[dict] = []
-    for x0, y0, _x1, y1, mot, *_ in sorted(mots, key=lambda w: ((w[1] + w[3]) / 2, w[0])):
+    for x0, y0, _x1, y1, mot, bloc, ligne, *_ in sorted(
+        mots, key=lambda w: ((w[1] + w[3]) / 2, w[0])
+    ):
         milieu, hauteur = (y0 + y1) / 2, y1 - y0
         if lignes and abs(milieu - lignes[-1]["milieu"]) < hauteur / 2:
             lignes[-1]["mots"].append((x0, mot))
             lignes[-1]["bas"] = max(lignes[-1]["bas"], y1)
+            lignes[-1]["cles"].add((bloc, ligne))
         else:
-            lignes.append({"milieu": milieu, "haut": y0, "bas": y1, "mots": [(x0, mot)]})
+            lignes.append(
+                {
+                    "milieu": milieu,
+                    "haut": y0,
+                    "bas": y1,
+                    "mots": [(x0, mot)],
+                    "cles": {(bloc, ligne)},
+                }
+            )
     return lignes
 
 

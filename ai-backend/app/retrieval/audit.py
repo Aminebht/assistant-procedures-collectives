@@ -109,11 +109,21 @@ def lignes_de_tableau(
     return len(tableau.lignes), coupees, orphelines
 
 
-def coupures(passages: list[str], piece: str) -> tuple[int, list[str]]:
+def corps(passage: str, titres: list[str]) -> str:
+    """Le passage sans sa ligne de contexte (« Titre de la pièce › Section »), si elle y est."""
+    premiere, _, reste = passage.partition("\n")
+    normes = {" ".join(t.split()) for t in titres}
+    if reste and all(" ".join(t.split()) in normes for t in premiere.split(" › ")):
+        return reste
+    return passage
+
+
+def coupures(passages: list[str], piece: str, titres: list[str] = ()) -> tuple[int, list[str]]:
     """(frontières, coupures) : entre deux passages d'une même pièce, une frontière qui ne tombe
     pas après une ponctuation finale, et dont le passage suivant reprend en minuscule, coupe une
     phrase ou un mot. Un passage qui finit sur une ligne de tableau (« Total 780 000,00 € »)
-    suivie d'un titre n'en est pas une."""
+    suivie d'un titre n'en est pas une. Le passage suivant est lu sans sa ligne de contexte."""
+    passages = [corps(p, list(titres)) for p in passages]
     trouvees = [
         f"{piece}, après le passage {i + 1} : « …{' '.join(a.split()[-4:])} | {b[:20]}… »"
         for i, (a, b) in enumerate(zip(passages, passages[1:], strict=False))
@@ -196,7 +206,7 @@ def auditer(
         c.mots_perdus += mots_perdus(page, de_la_page, piece)
         if page.image:
             c.pages_image.append(f"{piece}, p. {page.numero}")
-    c.frontieres, c.coupures = coupures(textes, piece)
+    c.frontieres, c.coupures = coupures(textes, piece, titres)
     c.sans_titre = sans_titre(textes, titres, piece)
     c.filigrane = filigrane(textes, piece)
     return c

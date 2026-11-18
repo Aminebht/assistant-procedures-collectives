@@ -47,6 +47,16 @@ def test_a_cut_inside_a_word_is_found_but_not_a_table_end():
     assert len(trouvees) == 1 and "récapitu" in trouvees[0]
 
 
+def test_a_cut_is_judged_after_the_context_line():
+    passages = [
+        "Bail › Article 9 — Clause résolutoire\nsous réserve des dispositions d'ordre public",
+        "Bail › Article 9 — Clause résolutoire\napplicables en cas de procédure collective.",
+    ]
+    titres = ["Bail", "Article 9 — Clause résolutoire"]
+    assert len(coupures(passages, "bail", titres)[1]) == 1
+    assert coupures(passages, "bail")[1] == []
+
+
 def test_a_passage_with_a_title_has_context():
     passages = ["3. Les offres reçues Candidat Prix", "Outdoor Dauphiné 780 000 €"]
     assert sans_titre(passages, ["3. Les offres reçues"], "rapport") == ["rapport, passage 2"]
