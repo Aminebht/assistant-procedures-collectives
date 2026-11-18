@@ -20,4 +20,9 @@ def test_an_id_that_is_not_a_uuid_finds_nothing_without_querying(no_database):
     assert data.list_baux(etude, "lot 3") == []
     assert data.list_prets("étude A", etude) == []
     assert data.has_piece_type(etude, "Orpea", "etat_du_passif") is False
+    assert data.portfolio_claims("étude A") == []
+    assert data.portfolio_dossiers("étude A") == []
+    assert data.late_declarations("étude A") == []
+    assert data.dossiers_without_piece("étude A", "bail") == []
+    assert data.dossiers_without_piece(etude, "pas un type") == []
     assert data.count_structured(etude, ["Camaïeu"]) == {"baux": 0, "prets": 0, "creances": 0}

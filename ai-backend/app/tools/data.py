@@ -5,6 +5,7 @@ Les identifiants viennent de l'appelant : un identifiant qui n'est pas un UUID n
 (None ou liste vide), au lieu de faire échouer la requête Postgres.
 """
 
+import unicodedata
 import uuid
 from datetime import date
 from decimal import Decimal
@@ -161,6 +162,142 @@ def list_prets(etude_id: str, dossier_id: str) -> list[Pret]:
             (etude_id, dossier_id),
         ).fetchall()
     return [Pret(**row) for row in rows]
+
+
+# Types de pièces de la plateforme (enum Postgres `type_piece`).
+TYPES_PIECE = (
+    "annonce_bodacc", "jugement", "requete", "comptes_annuels", "bail", "avenant",
+    "contrat_de_pret", "tableau_amortissement", "declaration_de_creance", "etat_du_passif",
+    "offre_de_reprise", "rapport", "compte_rendu", "communique",
+)  # fmt: skip
+PROCEDURES = (
+    "sauvegarde", "sauvegarde_acceleree", "redressement_judiciaire", "liquidation_judiciaire",
+    "plan_de_cession",
+)  # fmt: skip
+
+
+class DeclarationPortefeuille(BaseModel):
+    dossier_id: str
+    dossier: str
+    creancier: str
+    nature: str
+    montant_declare: Decimal
+    date_declaration: date
+    document_id: str | None
+    nom_fichier: str | None
+
+
+class DossierPortefeuille(BaseModel):
+    id: str
+    nom: str
+    debiteur: str
+    procedure: str
+    tribunal: str
+    date_ouverture: date
+    date_publication_bodacc: date | None
+    nb_pieces: int
+
+
+class DeclarationTardive(DeclarationPortefeuille):
+    date_publication_bodacc: date
+    date_limite: date
+
+
+def _plie(texte: str) -> str:
+    texte = unicodedata.normalize("NFKD", texte.lower())
+    return "".join(c for c in texte if not unicodedata.combining(c))
+
+
+def portfolio_claims(
+    etude_id: str,
+    creancier: str | None = None,
+    nature: str | None = None,
+    montant_min: Decimal | None = None,
+) -> list[DeclarationPortefeuille]:
+    """Les déclarations de créance de tous les dossiers actifs de l'étude, filtrées au besoin
+    (créancier : sans casse ni accents, sur une partie du nom)."""
+    if not is_uuid(etude_id):
+        return []
+    with connect() as conn:
+        rows = conn.execute(
+            """select d.id::text as dossier_id, d.nom as dossier, c.creancier, c.nature,
+                      c.montant_declare, c.date_declaration, c.document_id::text, doc.nom_fichier
+               from creances c join dossiers d on d.id = c.dossier_id
+               left join documents doc on doc.id = c.document_id
+               where d.etude_id = %s and d.archived_at is null
+               order by d.nom, c.montant_declare desc""",
+            (etude_id,),
+        ).fetchall()
+    lignes = [DeclarationPortefeuille(**row) for row in rows]
+    if creancier:
+        lignes = [ligne for ligne in lignes if _plie(creancier) in _plie(ligne.creancier)]
+    if nature:
+        lignes = [ligne for ligne in lignes if ligne.nature == nature]
+    if montant_min is not None:
+        lignes = [ligne for ligne in lignes if ligne.montant_declare >= montant_min]
+    return lignes
+
+
+def portfolio_dossiers(etude_id: str) -> list[DossierPortefeuille]:
+    """Les dossiers actifs de l'étude, avec leur nombre de pièces."""
+    if not is_uuid(etude_id):
+        return []
+    with connect() as conn:
+        rows = conn.execute(
+            """select d.id::text, d.nom, d.debiteur, d.procedure::text, d.tribunal,
+                      d.date_ouverture, d.date_publication_bodacc,
+                      (select count(*) from documents doc where doc.dossier_id = d.id) as nb_pieces
+               from dossiers d where d.etude_id = %s and d.archived_at is null
+               order by d.nom""",
+            (etude_id,),
+        ).fetchall()
+    return [DossierPortefeuille(**row) for row in rows]
+
+
+def late_declarations(etude_id: str, delai_mois: int = 2) -> list[DeclarationTardive]:
+    """Déclarations faites après le délai de droit commun : `delai_mois` après la publication
+    au BODACC du jugement d'ouverture. Un signal à vérifier, pas une décision juridique
+    (créanciers hors de France, relevé de forclusion…)."""
+    if not is_uuid(etude_id):
+        return []
+    with connect() as conn:
+        rows = conn.execute(
+            """with declarations as (
+                 select d.id::text as dossier_id, d.nom as dossier, c.creancier, c.nature,
+                        c.montant_declare, c.date_declaration, c.document_id::text,
+                        doc.nom_fichier, d.date_publication_bodacc,
+                        (d.date_publication_bodacc + make_interval(months => %s))::date
+                          as date_limite
+                 from creances c join dossiers d on d.id = c.dossier_id
+                 left join documents doc on doc.id = c.document_id
+                 where d.etude_id = %s and d.archived_at is null
+                   and d.date_publication_bodacc is not null
+               )
+               select * from declarations where date_declaration > date_limite
+               order by dossier, date_declaration""",
+            (delai_mois, etude_id),
+        ).fetchall()
+    return [DeclarationTardive(**row) for row in rows]
+
+
+def dossiers_without_piece(etude_id: str, type_piece: str) -> list[DossierPortefeuille]:
+    """Les dossiers actifs de l'étude qui n'ont aucune pièce de ce type."""
+    if not is_uuid(etude_id) or type_piece not in TYPES_PIECE:
+        return []
+    return [
+        d for d in portfolio_dossiers(etude_id) if d.id not in _dossiers_avec(etude_id, type_piece)
+    ]
+
+
+def _dossiers_avec(etude_id: str, type_piece: str) -> set[str]:
+    with connect() as conn:
+        rows = conn.execute(
+            """select distinct doc.dossier_id::text as id
+               from documents doc join dossiers d on d.id = doc.dossier_id
+               where d.etude_id = %s and doc.type_piece::text = %s""",
+            (etude_id, type_piece),
+        ).fetchall()
+    return {row["id"] for row in rows}
 
 
 def has_piece_type(etude_id: str, dossier_id: str, type_piece: str) -> bool:
