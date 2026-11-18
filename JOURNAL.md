@@ -118,3 +118,23 @@ Mesure (`openai/gpt-oss-20b`, voyage-4-lite, juge exact, `--ids`) :
 B7 a donné une fois un seul montant (Go Sport, justesse 0,50), puis, rejouée, les deux montants
 par dossier (1,00) : même code, réponse différente. La réponse par dossier ne doit pas dépendre
 du hasard : c'est l'objet de la consigne suivante.
+
+## 18/11 — Un indice qui vérifie au lieu de deviner
+
+L'« indice de confiance » d'origine était la moyenne des scores de similarité des passages. Sur
+« CA Go Sport », la réponse était juste (342,8 et 301,2 M€) mais l'indice s'affichait en rouge :
+la question est courte, les scores sont modestes, et six passages sans rapport tiraient la
+moyenne vers le bas. Il mesurait la ressemblance des textes, pas la justesse de la réponse.
+
+Remplacé, sans LLM, par la **part des montants et des dates de la réponse retrouvés tels quels
+dans les extraits cités** : « 342,8 M€ » correspond à « 342 812 456 € » à sa précision près ;
+dates comparées quel que soit leur format ; années seules, petits nombres et pourcentages
+exclus. Affiché en couleur neutre, avec le pourcentage : un chiffre absent des pièces est
+souvent un calcul du LLM (total, écart) que l'AJ doit vérifier, pas forcément une erreur.
+
+Même question après coup (`openai/gpt-oss-20b`) : 2 sources au lieu de 5 (les comptes 2021 et
+2022), indice 67 % (deux chiffres retrouvés, l'écart de 41,6 M€ calculé).
+
+Limites : l'indice ne vérifie pas que le chiffre est attribué au bon objet (un loyer retrouvé
+dans la pièce mais rapporté au mauvais lot compte comme retrouvé) ; une réponse sans montant ni
+date n'a pas d'indice.

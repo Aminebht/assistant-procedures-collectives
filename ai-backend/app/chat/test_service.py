@@ -6,7 +6,6 @@ from app.chat.schemas import AnswerRequest
 from app.chat.service import (
     ABSTENTION_PORTEFEUILLE,
     answer_question,
-    confidence,
     group_sources,
     repartir,
 )
@@ -22,18 +21,6 @@ def hit(doc: str, page: int, score: float = 0.5, text: str = "texte") -> Hit:
 def test_sources_group_pages_by_document_in_rank_order():
     sources = group_sources([hit("b", 3), hit("a", 1), hit("b", 1)])
     assert [(s.document_id, s.pages) for s in sources] == [("b", [1, 3]), ("a", [1])]
-
-
-def test_confidence_is_the_mean_score():
-    assert confidence([hit("a", 1, 0.8), hit("a", 2, 0.6)], dense=True) == 0.7
-
-
-def test_confidence_without_hits_is_zero_not_none():
-    assert confidence([], dense=True) == 0.0
-
-
-def test_lexical_confidence_is_bounded():
-    assert 0 < confidence([hit("a", 1, 50.0)], dense=False) < 1
 
 
 def test_stub_copies_the_first_passage():

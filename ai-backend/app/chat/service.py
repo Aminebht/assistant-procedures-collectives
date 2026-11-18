@@ -5,14 +5,13 @@ Hors dossier : le choix du ou des dossiers se fait sans LLM (`app/chat/routage.p
 même recherche, avec le même vecteur de question, dans les dossiers retenus (budget de passages
 partagé entre eux). Aucun dossier pertinent : réponse d'abstention fixe, sans appel au LLM.
 
-Sources : les pièces que la réponse cite (`app/chat/citations.py`). Une abstention n'a ni
-sources ni indice de confiance. L'indice de confiance est la moyenne des scores de similarité
-des passages retenus, ramenée entre 0 et 1.
+Sources : les pièces que la réponse cite (`app/chat/citations.py`). L'indice (champ
+`confidence`) est la part des montants et dates de la réponse retrouvés dans les extraits cités
+(`app/chat/verification.py`) ; None quand il n'y a rien à vérifier, et pour une abstention, qui
+n'a pas non plus de sources.
 """
 
-from statistics import fmean
-
-from app.chat import citations, routage
+from app.chat import citations, routage, verification
 from app.chat.prompt import SYSTEM_PROMPT, build_prompt
 from app.chat.schemas import AnswerRequest, AnswerResponse, Source
 from app.config import get_settings
@@ -76,7 +75,7 @@ def answer_question(
         # Seules les pièces citées sont des sources ; les renvois [n] remplacent « Extrait n ».
         return AnswerResponse(
             answer=cited.texte,
-            confidence=confidence(hits, dense=embedder is not None),
+            confidence=verification.indice(cited.texte, [h.text for h in cited.extraits]),
             sources=cited.sources,
         )
     if citations.est_abstention(answer):
@@ -84,7 +83,7 @@ def answer_question(
     # Réponse sans citation (consigne mal suivie) : toutes les pièces lues, plutôt qu'aucune.
     return AnswerResponse(
         answer=answer,
-        confidence=confidence(hits, dense=embedder is not None),
+        confidence=verification.indice(answer, [h.text for h in hits]),
         sources=group_sources(hits),
     )
 
@@ -111,14 +110,6 @@ def repartir(total: int, parts: int) -> list[int]:
     """`total` en `parts` entiers presque égaux, le reste aux premiers : 8 en 3 donne 3, 3, 2."""
     base, reste = divmod(total, parts)
     return [base + (i < reste) for i in range(parts)]
-
-
-def confidence(hits: list[Hit], *, dense: bool) -> float:
-    if not hits:
-        return 0.0
-    # Score cosinus en mode dense ; score lexical non borné sinon, ramené par s / (1 + s).
-    scores = [h.score if dense else h.score / (1 + h.score) for h in hits]
-    return round(min(1.0, max(0.0, fmean(scores))), 3)
 
 
 def group_sources(hits: list[Hit]) -> list[Source]:

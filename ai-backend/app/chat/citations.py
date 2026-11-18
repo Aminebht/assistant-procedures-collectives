@@ -35,12 +35,14 @@ _ABSTENTION = re.compile(
 class Citations:
     texte: str  # la réponse, citations remplacées par des renvois [1], [2]…
     sources: list[Source]  # les pièces citées, dans l'ordre des renvois
+    extraits: list[Hit]  # les extraits cités, dans l'ordre de l'invite
 
 
 def citer(reponse: str, hits: list[Hit]) -> Citations:
     """Pièces citées par la réponse (`hits` : les extraits, dans l'ordre de l'invite)."""
     renvois: dict[str, int] = {}  # pièce → numéro de renvoi
     pages: dict[str, set[int]] = {}
+    cites: set[int] = set()
 
     def remplacer(match: re.Match[str]) -> str:
         numeros = []
@@ -48,6 +50,7 @@ def citer(reponse: str, hits: list[Hit]) -> Citations:
             if not 1 <= rang <= len(hits):
                 continue  # numéro inventé : ignoré
             hit = hits[rang - 1]
+            cites.add(rang)
             renvoi = renvois.setdefault(hit.document_id, len(renvois) + 1)
             pages.setdefault(hit.document_id, set()).add(hit.page)
             if renvoi not in numeros:
@@ -68,7 +71,8 @@ def citer(reponse: str, hits: list[Hit]) -> Citations:
         Source(document_id=doc, nom_fichier=noms[doc], pages=sorted(pages[doc]))
         for doc in sorted(renvois, key=renvois.__getitem__)
     ]
-    return Citations(texte=texte, sources=sources)
+    extraits = [hits[rang - 1] for rang in sorted(cites)]
+    return Citations(texte=texte, sources=sources, extraits=extraits)
 
 
 def est_abstention(reponse: str) -> bool:

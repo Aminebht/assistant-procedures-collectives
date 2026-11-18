@@ -84,5 +84,9 @@ seule à l'IA, sans les messages précédents.
   dit pourquoi (« Quota du fournisseur atteint… » si l'IA a manqué de quota). Une réponse encore
   `pending` une minute après ce délai (back arrêté pendant la rédaction) passe en `error` à la
   lecture suivante : le polling finit toujours ;
-- `confidence` : nombre entre 0 et 1, ou `null` ;
-- `sources` : `{ document_id, nom_fichier, pages: number[] }[]`.
+- `confidence` : nombre entre 0 et 1, ou `null`. C'est la part des montants et des dates de la
+  réponse retrouvés tels quels dans les pièces citées (un chiffre calculé, comme un total, n'y
+  figure pas) ; `null` quand la réponse n'a aucun montant ni date à vérifier, et pour une
+  abstention ;
+- `sources` : `{ document_id, nom_fichier, pages: number[] }[]`, les pièces que la réponse
+  cite, dans l'ordre de ses renvois `[1]`, `[2]`… ; vide pour une abstention.

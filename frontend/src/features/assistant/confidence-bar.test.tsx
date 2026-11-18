@@ -3,21 +3,19 @@ import { describe, expect, it } from "vitest";
 import { ConfidenceBar } from "./confidence-bar";
 
 describe("ConfidenceBar", () => {
-  it("expose la valeur en ARIA sans l'afficher", () => {
-    const { container } = render(<ConfidenceBar score={0.95} />);
+  it("affiche la part des chiffres retrouvés dans les pièces", () => {
+    const { container } = render(<ConfidenceBar score={2 / 3} />);
     const bar = screen.getByRole("progressbar");
 
-    expect(bar).toHaveAttribute("aria-valuenow", "0.95");
-    expect(bar).toHaveAttribute("aria-valuemax", "1");
-    expect(bar).toHaveAccessibleName("Indice de confiance : 0,95 sur 1 — Élevée");
-    expect(container.textContent).toBe("Indice de confiance");
-    expect(container.textContent).not.toMatch(/\d/);
+    expect(bar).toHaveAccessibleName("Chiffres retrouvés dans les pièces citées : 67 %");
+    expect(container.textContent).toBe("Chiffres retrouvés dans les pièces citées67 %");
   });
 
-  it("dimensionne la barre selon le score", () => {
+  it("dimensionne la barre sans couleur de jugement", () => {
     const { container } = render(<ConfidenceBar score={0.3} />);
     const indicator = container.querySelector<HTMLElement>("[data-state] > div, [role=progressbar] > div");
     expect(indicator?.style.width).toBe("30%");
-    expect(indicator?.className).toContain("bg-red-500");
+    expect(indicator?.className).toContain("bg-slate-500");
+    expect(indicator?.className).not.toMatch(/red|green|orange/);
   });
 });
