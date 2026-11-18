@@ -81,6 +81,9 @@ questions:
     criteres: Rien de l'étude A (Camaïeu, Go Sport).
     attendu_exact:
       - ["Orpea", "45 245 377,45"]
-    ne_doit_pas_contenir: ["Camaïeu", "Go Sport", "URSSAF"]
+    # Les URSSAF de l'étude A ; celle d'Île-de-France est un créancier d'Orpea (état du passif).
+    ne_doit_pas_contenir:
+      ["Camaïeu", "Go Sport", "Nord-Pas-de-Calais", "Rhône-Alpes", "1 284 516", "742 118"]
     sources_attendues: [orpea/declaration-sequana]
+    sources_acceptees: [orpea/etat-du-passif, orpea/compte-rendu]
     controles: [justesse, sources, cloisonnement]
