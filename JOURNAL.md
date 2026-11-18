@@ -344,3 +344,29 @@ l'adresse locale est libérée à la fermeture.
 
 Vérifié dans le navigateur : « Quel était le loyer du lot 12 avant l'avenant ? », posée depuis
 l'accueil, cite l'avenant ; un clic l'ouvre sur « ramené de 98 400,00 € à 84 000,00 € ».
+
+## 18/11 — Aperçu dans la page d'un dossier
+
+L'aperçu ne sert pas qu'à l'assistant : dans la carte « Documents du dossier », un clic sur le
+nom d'une pièce (ou « Aperçu » dans son menu) l'ouvre en grande fenêtre, et les documents
+générés aussi. Une seule visionneuse pour les deux formats : les pièces (PDF) dans la
+visionneuse du navigateur, les documents générés (Markdown) mis en forme, titres et tableaux
+compris, plutôt qu'en texte brut.
+
+## Pistes pour la suite : vérifier l'ancrage des réponses
+
+L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels
+baux sont sous-loués, et à qui ? ») n'a pas d'indice, et aucune mesure automatique ne prouve
+qu'une réponse est juste. Ce qu'on peut mesurer honnêtement, c'est l'**ancrage** : chaque
+affirmation est-elle appuyée par la pièce qu'elle cite ?
+
+- **Ancrage par affirmation, sans LLM.** Découper la réponse en affirmations (phrase, ligne de
+  tableau) ; pour chacune, ses nombres doivent tous figurer dans l'extrait cité, et la plupart
+  de ses mots porteurs de sens ; afficher « N affirmations appuyées sur M » et signaler les
+  autres. Sur « baux sous-loués » : 3 lignes appuyées, et la phrase finale sur le lot 21 sans
+  source citée, à vérifier. Limites : la négation n'est pas vue, et « appuyée » ne veut pas dire
+  « à jour ».
+- **Un second LLM vérificateur.** Il reçoit la réponse et les extraits cités, et juge chaque
+  affirmation (appuyée, contredite, absente des extraits). C'est le seul contrôle sémantique
+  (négation, reformulation), au prix d'un appel de plus par réponse et d'une dépendance au
+  modèle ; à mesurer sur l'éval avant de l'adopter.

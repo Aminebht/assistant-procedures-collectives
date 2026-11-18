@@ -8,6 +8,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Segmented } from "@/components/ui/tabs";
 import { formatDateTime, formatSize } from "@/lib/format";
 import { FileIcon } from "./file-icon";
+import { PieceDialog, type PieceAOuvrir } from "./piece-preview";
 import { RowMenu } from "./row-menu";
 
 type Onglet = "sources" | "generes";
@@ -32,6 +33,8 @@ function cheminDe(folderId: string | null, folders: FolderType[]): FolderType[] 
 export function DocumentsCard({ folders, documents, generated }: DocumentsCardProps) {
   const [onglet, setOnglet] = useState<Onglet>("sources");
   const [folderId, setFolderId] = useState<string | null>(null);
+  // Aperçu d'une pièce (PDF) ou d'un document généré (Markdown), sans le télécharger.
+  const [apercu, setApercu] = useState<PieceAOuvrir | null>(null);
 
   const chemin = useMemo(() => cheminDe(folderId, folders), [folderId, folders]);
   const sousDossiers = folders.filter((f) => f.parent_id === folderId);
@@ -87,12 +90,23 @@ export function DocumentsCard({ folders, documents, generated }: DocumentsCardPr
             {pieces.map((d) => (
               <li key={d.id} className="group flex items-center gap-3 px-2 py-2.5 text-sm hover:bg-muted">
                 <FileIcon />
-                <span className="min-w-0 flex-1 truncate">{d.nom_fichier}</span>
+                <button
+                  type="button"
+                  aria-label={`Aperçu de ${d.nom_fichier}`}
+                  onClick={() => setApercu({ documentId: d.id, nomFichier: d.nom_fichier, pages: [1] })}
+                  className="min-w-0 flex-1 truncate text-left hover:text-primary hover:underline"
+                >
+                  {d.nom_fichier}
+                </button>
                 <Badge variant="piece">{typePieceLabel(d.type_piece)}</Badge>
                 <span className="w-44 shrink-0 text-right text-xs text-muted-foreground">
                   {formatSize(d.taille_octets)} · {formatDateTime(d.created_at)}
                 </span>
-                <RowMenu path={`/documents/${d.id}/file`} fileName={d.nom_fichier} />
+                <RowMenu
+                  path={`/documents/${d.id}/file`}
+                  fileName={d.nom_fichier}
+                  onPreview={() => setApercu({ documentId: d.id, nomFichier: d.nom_fichier, pages: [1] })}
+                />
               </li>
             ))}
             {sousDossiers.length === 0 && pieces.length === 0 && (
@@ -111,15 +125,29 @@ export function DocumentsCard({ folders, documents, generated }: DocumentsCardPr
               {generated.map((g) => (
                 <li key={g.id} className="group flex items-center gap-3 px-2 py-2.5 text-sm hover:bg-muted">
                   <FileIcon />
-                  <span className="min-w-0 flex-1 truncate">{g.nom_fichier}</span>
+                  <button
+                    type="button"
+                    aria-label={`Aperçu de ${g.nom_fichier}`}
+                    onClick={() => setApercu({ documentId: g.id, nomFichier: g.nom_fichier, pages: [], genere: true })}
+                    className="min-w-0 flex-1 truncate text-left hover:text-primary hover:underline"
+                  >
+                    {g.nom_fichier}
+                  </button>
                   <span className="text-xs text-muted-foreground">{formatDateTime(g.created_at)}</span>
-                  <RowMenu path={`/generated-documents/${g.id}/file`} fileName={g.nom_fichier} />
+                  <RowMenu
+                    path={`/generated-documents/${g.id}/file`}
+                    fileName={g.nom_fichier}
+                    onPreview={() =>
+                      setApercu({ documentId: g.id, nomFichier: g.nom_fichier, pages: [], genere: true })
+                    }
+                  />
                 </li>
               ))}
             </ul>
           )}
         </div>
       )}
+      <PieceDialog piece={apercu} onClose={() => setApercu(null)} />
     </Card>
   );
 }

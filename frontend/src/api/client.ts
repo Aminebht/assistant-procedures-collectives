@@ -64,6 +64,11 @@ export async function fileObjectUrl(path: string): Promise<string> {
   return URL.createObjectURL(blob);
 }
 
+/** Texte d'un fichier protégé (un document généré, en Markdown). */
+export async function fileText(path: string): Promise<string> {
+  return (await send(path)).text();
+}
+
 /** Télécharge un fichier protégé (l'en-tête d'authentification interdit un simple lien). */
 export async function downloadFile(path: string, fileName: string): Promise<void> {
   const blob = await (await send(path)).blob();

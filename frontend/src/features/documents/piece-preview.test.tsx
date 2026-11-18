@@ -45,3 +45,25 @@ describe("PieceViewer", () => {
     expect(onClose).toHaveBeenCalled();
   });
 });
+
+describe("PieceViewer, document généré", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        expect(url).toBe("/api/v1/generated-documents/g1/file");
+        return new Response("# Fiche de synthèse — Camaïeu\n\n| Débiteur | ACIAM |\n|---|---|", { status: 200 });
+      }),
+    );
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("affiche le Markdown mis en forme, pas en texte brut", async () => {
+    render(
+      <PieceViewer piece={{ documentId: "g1", nomFichier: "fiche.md", pages: [], genere: true }} onClose={() => {}} />,
+    );
+    expect(await screen.findByRole("heading", { name: "Fiche de synthèse — Camaïeu" })).toBeInTheDocument();
+    expect(screen.getByRole("table")).toBeInTheDocument();
+  });
+});

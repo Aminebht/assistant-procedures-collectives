@@ -1,4 +1,4 @@
-import { Download, MoreHorizontal } from "lucide-react";
+import { Download, Eye, MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { downloadFile } from "@/api/client";
 import {
@@ -8,7 +8,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 
-export function RowMenu({ path, fileName }: { path: string; fileName: string }) {
+export function RowMenu({ path, fileName, onPreview }: { path: string; fileName: string; onPreview?: () => void }) {
   const [erreur, setErreur] = useState<string>();
 
   const telecharger = async () => {
@@ -35,6 +35,11 @@ export function RowMenu({ path, fileName }: { path: string; fileName: string }) 
           <MoreHorizontal className="h-4 w-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {onPreview && (
+            <DropdownMenuItem onSelect={onPreview}>
+              <Eye className="h-4 w-4" /> Aperçu
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem onSelect={() => void telecharger()}>
             <Download className="h-4 w-4" /> Télécharger
           </DropdownMenuItem>
