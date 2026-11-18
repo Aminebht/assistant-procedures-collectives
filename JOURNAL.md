@@ -371,8 +371,11 @@ conversion en liquidation. Contrôles B6, B10, C15 à 1,00.
 
 ## 18/11 — Historique des conversations
 
-Un bouton « Historique » dans la fenêtre de l'assistant ouvre, à gauche, la liste des
-conversations précédentes de l'utilisateur : celles du dossier ouvert, ou celles du
+L'assistant s'ouvre en plein écran, comme un espace de travail : l'historique toujours
+ouvert à gauche (avec « Nouvelle conversation »), la conversation au centre, la pièce citée à
+droite quand on ouvre une source ; les deux séparations se redimensionnent, et un bouton en
+haut à gauche quitte l'assistant. L'historique liste les conversations précédentes de
+l'utilisateur : celles du dossier ouvert, ou celles du
 portefeuille depuis l'accueil. Le titre est la première question, la date la dernière
 activité ; un clic rouvre la conversation avec ses réponses et ses sources (et reprend
 l'attente si une réponse est encore en cours). La liste se recharge quand une conversation

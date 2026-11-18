@@ -1,4 +1,4 @@
-import { History, X } from "lucide-react";
+import { History, SquarePen } from "lucide-react";
 import { api } from "@/api/endpoints";
 import { Spinner } from "@/components/ui/spinner";
 import { formatDateTime } from "@/lib/format";
@@ -6,8 +6,9 @@ import { useAsync } from "@/lib/use-async";
 import { cn } from "@/lib/utils";
 
 /**
- * Historique des conversations de l'utilisateur, à gauche de la conversation : celles du dossier
- * ouvert, ou celles du portefeuille depuis l'accueil. Un clic rouvre la conversation.
+ * Historique des conversations de l'utilisateur, toujours ouvert à gauche de la conversation :
+ * celles du dossier ouvert, ou celles du portefeuille depuis l'accueil. Un clic rouvre la
+ * conversation ; « Nouvelle conversation » repart d'une page blanche.
  * `version` : la liste se recharge quand elle change (nouvelle conversation, nouvelle réponse).
  */
 export function HistoryPanel({
@@ -15,30 +16,30 @@ export function HistoryPanel({
   currentId,
   version,
   onOpen,
-  onClose,
+  onNew,
 }: {
   dossierId: string | null;
   currentId: string | null;
   version: number;
   onOpen: (chatId: string) => void;
-  onClose: () => void;
+  onNew: () => void;
 }) {
   const { data: conversations, loading, error } = useAsync(() => api.chats(dossierId), [dossierId, version]);
 
   return (
-    <aside aria-label="Historique des conversations" className="flex w-64 shrink-0 flex-col border-r border-border bg-muted/40">
-      <header className="flex items-center gap-2 border-b border-border px-4 py-3">
-        <History className="h-4 w-4 text-primary" aria-hidden />
-        <h2 className="flex-1 text-sm font-semibold">Historique</h2>
+    <aside aria-label="Historique des conversations" className="flex h-full flex-col bg-muted/40">
+      <div className="p-2">
         <button
           type="button"
-          aria-label="Fermer l'historique"
-          onClick={onClose}
-          className="rounded-md p-1 text-muted-foreground hover:bg-muted"
+          onClick={onNew}
+          className="flex w-full items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm hover:border-primary"
         >
-          <X className="h-4 w-4" />
+          <SquarePen className="h-4 w-4 text-primary" aria-hidden /> Nouvelle conversation
         </button>
-      </header>
+      </div>
+      <h2 className="flex items-center gap-2 px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <History className="h-3.5 w-3.5" aria-hidden /> Historique
+      </h2>
       <div className="flex-1 overflow-y-auto p-2">
         {loading && !conversations ? (
           <Spinner label="Chargement de l'historique…" />

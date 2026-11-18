@@ -1,13 +1,12 @@
-import { HelpCircle, History, MessageSquare, Search, Send, SquarePen, X } from "lucide-react";
+import { ArrowLeft, HelpCircle, MessageSquare, Search, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { Dossier } from "@/api/schemas";
+import type { Dossier, Message } from "@/api/schemas";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { SplitPane } from "@/components/ui/split-pane";
 import { PieceViewer, type PieceAOuvrir } from "@/features/documents/piece-preview";
-import { cn } from "@/lib/utils";
 import { AnswerCard } from "./answer-card";
 import { HistoryPanel } from "./history-panel";
 import { useAssistantChat } from "./use-assistant-chat";
@@ -29,11 +28,13 @@ const PORTFOLIO_QUESTIONS = [
   "Quelles banques ont accordé des prêts, et pour quels montants ?",
 ];
 
+type Textes = ReturnType<typeof wording>;
+
 /** Textes de la conversation : dans un dossier, ou sur tout le portefeuille (dossier `null`). */
 function wording(dossier: Dossier | null) {
   if (dossier) {
     return {
-      badge: `${dossier.documents_count} sources`,
+      badge: `${dossier.nom} · ${dossier.documents_count} sources`,
       description: `Questions sur les documents du dossier ${dossier.nom}`,
       title: "Interrogez ce dossier",
       intro: "Posez une question sur les documents du dossier. Les réponses citent les pièces utilisées.",
@@ -52,19 +53,131 @@ function wording(dossier: Dossier | null) {
   };
 }
 
-function AssistantConversation({
+/**
+ * L'assistant en plein écran, comme un espace de travail : l'historique à gauche (toujours
+ * ouvert), la conversation au centre, la pièce citée à droite quand on ouvre une source. Les
+ * deux séparations se redimensionnent ; un bouton en haut à gauche quitte l'assistant.
+ */
+export function AssistantDialog({
   dossier,
-  onOpenSource,
+  open,
+  onOpenChange,
 }: {
+  /** `null` : l'assistant interroge tout le portefeuille de l'étude (page d'accueil). */
   dossier: Dossier | null;
-  onOpenSource: (piece: PieceAOuvrir) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent
+        hideClose
+        className="left-0 top-0 h-screen max-h-none w-screen max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none border-0 p-0 shadow-none"
+      >
+        {/* Démonté à la fermeture : la conversation en cours se retrouve dans l'historique. */}
+        {open && <AssistantWorkspace dossier={dossier} onQuit={() => onOpenChange(false)} />}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AssistantWorkspace({ dossier, onQuit }: { dossier: Dossier | null; onQuit: () => void }) {
   const { chatId, messages, waiting, error, ask, open, reset } = useAssistantChat(dossier?.id ?? null);
   const texts = wording(dossier);
-  const [question, setQuestion] = useState("");
-  const [historique, setHistorique] = useState(false);
+  // Pièce ouverte à droite de la conversation ; refermée quand on change de conversation.
+  const [piece, setPiece] = useState<PieceAOuvrir | null>(null);
   // L'historique se recharge quand une conversation est créée ou qu'une réponse arrive.
   const versionHistorique = messages.filter((m) => m.status !== "pending").length + (chatId ? 1 : 0);
+
+  return (
+    <div className="flex h-full flex-col bg-background">
+      <header className="flex items-center gap-3 border-b border-border px-4 py-2.5">
+        <button
+          type="button"
+          onClick={onQuit}
+          className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden /> Quitter l'assistant
+        </button>
+        <span className="h-5 w-px bg-border" aria-hidden />
+        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-secondary">
+          <MessageSquare className="h-4 w-4 text-primary" aria-hidden />
+        </span>
+        <DialogTitle className="text-base">Assistant</DialogTitle>
+        <Badge variant="outline">{texts.badge}</Badge>
+        <DialogDescription className="sr-only">{texts.description}</DialogDescription>
+      </header>
+      <div className="min-h-0 flex-1">
+        <SplitPane
+          label="Redimensionner l'historique et la conversation"
+          cle="apc.assistant.historique"
+          defaultRatio={0.2}
+          min={0.12}
+          max={0.35}
+          left={
+            <HistoryPanel
+              dossierId={dossier?.id ?? null}
+              currentId={chatId}
+              version={versionHistorique}
+              onOpen={(id) => {
+                setPiece(null);
+                void open(id);
+              }}
+              onNew={() => {
+                setPiece(null);
+                reset();
+              }}
+            />
+          }
+          right={
+            <SplitPane
+              label="Redimensionner la conversation et l'aperçu de la pièce"
+              cle="apc.assistant.partage"
+              defaultRatio={0.5}
+              left={
+                <Conversation
+                  texts={texts}
+                  messages={messages}
+                  waiting={waiting}
+                  error={error}
+                  onAsk={(question) => void ask(question)}
+                  onOpenSource={setPiece}
+                />
+              }
+              right={
+                piece && (
+                  <PieceViewer
+                    // Une autre source (ou une autre page) recharge le panneau.
+                    key={`${piece.documentId}:${piece.pages.join(",")}`}
+                    piece={piece}
+                    onClose={() => setPiece(null)}
+                  />
+                )
+              }
+            />
+          }
+        />
+      </div>
+    </div>
+  );
+}
+
+function Conversation({
+  texts,
+  messages,
+  waiting,
+  error,
+  onAsk,
+  onOpenSource,
+}: {
+  texts: Textes;
+  messages: Message[];
+  waiting: boolean;
+  error: string | undefined;
+  onAsk: (question: string) => void;
+  onOpenSource: (piece: PieceAOuvrir) => void;
+}) {
+  const [question, setQuestion] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -72,96 +185,57 @@ function AssistantConversation({
   }, [messages]);
 
   const envoyer = (texte: string) => {
-    void ask(texte);
+    if (!texte.trim()) return;
+    onAsk(texte);
     setQuestion("");
   };
 
   return (
-    <div className="flex h-full">
-      {historique && (
-        <HistoryPanel
-          dossierId={dossier?.id ?? null}
-          currentId={chatId}
-          version={versionHistorique}
-          onOpen={(id) => void open(id)}
-          onClose={() => setHistorique(false)}
-        />
-      )}
-      <div className="flex h-full min-w-0 flex-1 flex-col">
-      <header className="flex items-center gap-3 border-b border-border px-5 py-3">
-        <button
-          type="button"
-          aria-label={historique ? "Masquer l'historique" : "Afficher l'historique"}
-          aria-pressed={historique}
-          onClick={() => setHistorique((h) => !h)}
-          className={cn("rounded-md p-1.5 text-muted-foreground hover:bg-muted", historique && "bg-muted text-primary")}
-        >
-          <History className="h-4 w-4" />
-        </button>
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
-          <MessageSquare className="h-4 w-4 text-primary" aria-hidden />
-        </span>
-        <DialogTitle className="text-base">Assistant</DialogTitle>
-        <Badge variant="outline">{texts.badge}</Badge>
-        <DialogDescription className="sr-only">{texts.description}</DialogDescription>
-        <div className="ml-auto flex items-center gap-1">
-          {chatId && (
-            <button
-              type="button"
-              aria-label="Nouvelle conversation"
-              onClick={reset}
-              className="rounded-md p-1.5 text-muted-foreground hover:bg-muted"
-            >
-              <SquarePen className="h-4 w-4" />
-            </button>
-          )}
-          <DialogClose aria-label="Fermer" className="rounded-md p-1.5 text-muted-foreground hover:bg-muted">
-            <X className="h-4 w-4" />
-          </DialogClose>
-        </div>
-      </header>
-
-      <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
-        {messages.length === 0 ? (
-          <div className="mx-auto flex max-w-xl flex-col items-center gap-3 pt-6 text-center">
-            <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
-              <HelpCircle className="h-5 w-5 text-primary" aria-hidden />
-            </span>
-            <h3 className="text-lg font-semibold">{texts.title}</h3>
-            <p className="text-sm text-muted-foreground">{texts.intro}</p>
-            <div className="mt-2 w-full space-y-2">
-              {texts.suggestions.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  disabled={waiting}
-                  onClick={() => envoyer(q)}
-                  className="flex w-full items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:border-primary"
-                >
-                  <Search className="h-4 w-4 text-primary" aria-hidden />
-                  {q}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          messages.map((m) =>
-            m.role === "user" ? (
-              <div key={m.id} className="ml-auto max-w-[75%] rounded-lg bg-secondary px-4 py-2 text-sm">
-                {m.content}
+    <div className="flex h-full flex-col">
+      <div className="flex-1 overflow-y-auto px-6 py-6">
+        {/* Largeur de lecture bornée, centrée, quelle que soit la largeur du panneau. */}
+        <div className="mx-auto max-w-3xl space-y-4">
+          {messages.length === 0 ? (
+            <div className="mx-auto flex max-w-xl flex-col items-center gap-3 pt-10 text-center">
+              <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
+                <HelpCircle className="h-5 w-5 text-primary" aria-hidden />
+              </span>
+              <h3 className="text-lg font-semibold">{texts.title}</h3>
+              <p className="text-sm text-muted-foreground">{texts.intro}</p>
+              <div className="mt-2 w-full space-y-2">
+                {texts.suggestions.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    disabled={waiting}
+                    onClick={() => envoyer(q)}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg border border-border px-3 py-2 text-sm hover:border-primary"
+                  >
+                    <Search className="h-4 w-4 text-primary" aria-hidden />
+                    {q}
+                  </button>
+                ))}
               </div>
-            ) : (
-              <AnswerCard key={m.id} message={m} onOpenSource={onOpenSource} />
-            ),
-          )
-        )}
-        {error && <p className="text-sm text-destructive">{error}</p>}
-        <div ref={bottom} />
+            </div>
+          ) : (
+            messages.map((m) =>
+              m.role === "user" ? (
+                <div key={m.id} className="ml-auto max-w-[75%] rounded-lg bg-secondary px-4 py-2 text-sm">
+                  {m.content}
+                </div>
+              ) : (
+                <AnswerCard key={m.id} message={m} onOpenSource={onOpenSource} />
+              ),
+            )
+          )}
+          {error && <p className="text-sm text-destructive">{error}</p>}
+          <div ref={bottom} />
+        </div>
       </div>
 
-      <footer className="border-t border-border px-5 py-3">
+      <footer className="border-t border-border px-6 py-3">
         <form
-          className="flex items-end gap-2"
+          className="mx-auto flex max-w-3xl items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             envoyer(question);
@@ -189,58 +263,8 @@ function AssistantConversation({
             {waiting ? <Spinner className="[&_svg]:text-primary-foreground" /> : <Send className="h-4 w-4" />}
           </button>
         </form>
-        <p className="mt-2 text-xs text-muted-foreground">ⓘ L’assistant est une IA et peut se tromper.</p>
+        <p className="mx-auto mt-2 max-w-3xl text-xs text-muted-foreground">ⓘ L’assistant est une IA et peut se tromper.</p>
       </footer>
-      </div>
     </div>
-  );
-}
-
-export function AssistantDialog({
-  dossier,
-  open,
-  onOpenChange,
-}: {
-  /** `null` : l'assistant interroge tout le portefeuille de l'étude (page d'accueil). */
-  dossier: Dossier | null;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  // Pièce ouverte à droite de la conversation : la fenêtre s'élargit, une barre les sépare.
-  const [piece, setPiece] = useState<PieceAOuvrir | null>(null);
-  const fermer = (ouvert: boolean) => {
-    if (!ouvert) setPiece(null);
-    onOpenChange(ouvert);
-  };
-  return (
-    <Dialog open={open} onOpenChange={fermer}>
-      <DialogContent
-        hideClose
-        className={cn(
-          "max-h-[calc(100vh-2rem)] overflow-hidden p-0",
-          piece ? "h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)]" : "h-[675px] max-w-[900px]",
-        )}
-      >
-        {/* Démonté à la fermeture : pas d'historique, chaque ouverture repart de zéro. */}
-        {open && (
-          <SplitPane
-            label="Redimensionner la conversation et l'aperçu de la pièce"
-            cle="apc.assistant.partage"
-            defaultRatio={0.45}
-            left={<AssistantConversation dossier={dossier} onOpenSource={setPiece} />}
-            right={
-              piece && (
-                <PieceViewer
-                  // Une autre source (ou une autre page) recharge le panneau.
-                  key={`${piece.documentId}:${piece.pages.join(",")}`}
-                  piece={piece}
-                  onClose={() => setPiece(null)}
-                />
-              )
-            }
-          />
-        )}
-      </DialogContent>
-    </Dialog>
   );
 }
