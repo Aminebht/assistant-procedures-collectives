@@ -1,4 +1,4 @@
-import { HelpCircle, MessageSquare, Search, Send, SquarePen, X } from "lucide-react";
+import { HelpCircle, History, MessageSquare, Search, Send, SquarePen, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Dossier } from "@/api/schemas";
 import { Badge } from "@/components/ui/badge";
@@ -9,6 +9,7 @@ import { SplitPane } from "@/components/ui/split-pane";
 import { PieceViewer, type PieceAOuvrir } from "@/features/documents/piece-preview";
 import { cn } from "@/lib/utils";
 import { AnswerCard } from "./answer-card";
+import { HistoryPanel } from "./history-panel";
 import { useAssistantChat } from "./use-assistant-chat";
 
 function suggestedQuestions(debiteur: string): string[] {
@@ -58,9 +59,12 @@ function AssistantConversation({
   dossier: Dossier | null;
   onOpenSource: (piece: PieceAOuvrir) => void;
 }) {
-  const { chatId, messages, waiting, error, ask, reset } = useAssistantChat(dossier?.id ?? null);
+  const { chatId, messages, waiting, error, ask, open, reset } = useAssistantChat(dossier?.id ?? null);
   const texts = wording(dossier);
   const [question, setQuestion] = useState("");
+  const [historique, setHistorique] = useState(false);
+  // L'historique se recharge quand une conversation est créée ou qu'une réponse arrive.
+  const versionHistorique = messages.filter((m) => m.status !== "pending").length + (chatId ? 1 : 0);
   const bottom = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -73,8 +77,27 @@ function AssistantConversation({
   };
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full">
+      {historique && (
+        <HistoryPanel
+          dossierId={dossier?.id ?? null}
+          currentId={chatId}
+          version={versionHistorique}
+          onOpen={(id) => void open(id)}
+          onClose={() => setHistorique(false)}
+        />
+      )}
+      <div className="flex h-full min-w-0 flex-1 flex-col">
       <header className="flex items-center gap-3 border-b border-border px-5 py-3">
+        <button
+          type="button"
+          aria-label={historique ? "Masquer l'historique" : "Afficher l'historique"}
+          aria-pressed={historique}
+          onClick={() => setHistorique((h) => !h)}
+          className={cn("rounded-md p-1.5 text-muted-foreground hover:bg-muted", historique && "bg-muted text-primary")}
+        >
+          <History className="h-4 w-4" />
+        </button>
         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-secondary">
           <MessageSquare className="h-4 w-4 text-primary" aria-hidden />
         </span>
@@ -168,6 +191,7 @@ function AssistantConversation({
         </form>
         <p className="mt-2 text-xs text-muted-foreground">ⓘ L’assistant est une IA et peut se tromper.</p>
       </footer>
+      </div>
     </div>
   );
 }

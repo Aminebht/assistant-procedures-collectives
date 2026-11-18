@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { apiFetch } from "./client";
 import {
+  chatResumeSchema,
   chatSchema,
   documentSchema,
   dossierSchema,
@@ -46,6 +47,9 @@ export const api = {
     dossier_id?: string;
   }) => apiFetch("/meetings", reunionSchema, { method: "POST", body }),
 
+  /** Historique de l'utilisateur : les conversations d'un dossier, ou du portefeuille (`null`). */
+  chats: (dossierId: string | null) =>
+    apiFetch(dossierId ? `/chats?dossier_id=${dossierId}` : "/chats", z.array(chatResumeSchema)),
   /** `null` : conversation sur tout le portefeuille, l'assistant retrouve le ou les dossiers. */
   createChat: (dossierId: string | null) =>
     apiFetch("/chats", chatSchema, { method: "PUT", body: { dossier_id: dossierId } }),

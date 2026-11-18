@@ -80,6 +80,34 @@ export function useAssistantChat(dossierId: string | null) {
     [chatId, dossierId, poll],
   );
 
+  /** Rouvre une conversation de l'historique ; reprend l'attente si sa réponse est en cours. */
+  const open = useCallback(
+    async (id: string) => {
+      generation.current += 1;
+      const gen = generation.current;
+      clearTimeout(timer.current);
+      sending.current = false;
+      setError(undefined);
+      setChatId(id);
+      setMessages([]);
+      setWaiting(true);
+      try {
+        const loaded = await api.messages(id);
+        if (gen !== generation.current) return;
+        setMessages(loaded);
+        if (isPending(loaded)) {
+          sending.current = true;
+          poll(id, gen);
+        } else setWaiting(false);
+      } catch {
+        if (gen !== generation.current) return;
+        setError("La conversation n'a pas pu être chargée.");
+        setWaiting(false);
+      }
+    },
+    [poll],
+  );
+
   const reset = useCallback(() => {
     generation.current += 1;
     sending.current = false;
@@ -90,5 +118,5 @@ export function useAssistantChat(dossierId: string | null) {
     setError(undefined);
   }, []);
 
-  return { chatId, messages, waiting, error, ask, reset };
+  return { chatId, messages, waiting, error, ask, open, reset };
 }

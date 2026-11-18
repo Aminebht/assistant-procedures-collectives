@@ -85,6 +85,16 @@ export const chatSchema = z.object({
 });
 export type Chat = z.infer<typeof chatSchema>;
 
+/** Une conversation de l'historique : son titre est sa première question. */
+export const chatResumeSchema = z.object({
+  id: z.string(),
+  dossier_id: z.string().nullable(),
+  created_at: z.string(),
+  titre: z.string(),
+  derniere_activite: z.string(),
+});
+export type ChatResume = z.infer<typeof chatResumeSchema>;
+
 export const sourceSchema = z.object({
   document_id: z.string(),
   nom_fichier: z.string(),

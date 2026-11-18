@@ -369,6 +369,24 @@ et de quelle procédure s'agit-il ? », depuis l'accueil, répond juste en citan
 deux BODACC, la requête) plutôt que la fiche, et retrace l'ouverture en redressement puis la
 conversion en liquidation. Contrôles B6, B10, C15 à 1,00.
 
+## 18/11 — Historique des conversations
+
+Un bouton « Historique » dans la fenêtre de l'assistant ouvre, à gauche, la liste des
+conversations précédentes de l'utilisateur : celles du dossier ouvert, ou celles du
+portefeuille depuis l'accueil. Le titre est la première question, la date la dernière
+activité ; un clic rouvre la conversation avec ses réponses et ses sources (et reprend
+l'attente si une réponse est encore en cours). La liste se recharge quand une conversation
+est créée ou qu'une réponse arrive.
+
+Côté back, une route `GET /chats?dossier_id=` (sans `dossier_id` : le portefeuille), filtrée
+sur l'étude **et** l'utilisateur, comme les autres routes de conversation : un collègue ne voit
+pas l'historique d'un autre ; un dossier d'une autre étude répond 404. Seules les
+conversations où une question a été posée sont listées, 50 au plus.
+
+Reste de la limite du README : l'historique est affiché, mais chaque question part toujours
+seule à l'IA. Une question de suite (« et pour Go Sport ? ») n'a pas le contexte des échanges
+précédents.
+
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
 L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels

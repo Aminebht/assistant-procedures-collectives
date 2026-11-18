@@ -113,3 +113,26 @@ describe("useAssistantChat", () => {
     expect(calls.filter((c) => c.startsWith("GET"))).toHaveLength(1);
   });
 });
+
+describe("useAssistantChat.open", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("rouvre une conversation de l'historique avec ses messages", async () => {
+    const urls: string[] = [];
+    const question = message({ id: "u1", role: "user", content: "Question ?" });
+    const reponse = message({ id: "a1", content: "Réponse." });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(url);
+        return new Response(JSON.stringify([question, reponse]), { status: 200 });
+      }),
+    );
+    const { result } = renderHook(() => useAssistantChat(null));
+    await act(() => result.current.open("c9"));
+    expect(urls).toEqual(["/api/v1/chats/c9/messages"]);
+    expect(result.current.chatId).toBe("c9");
+    expect(result.current.messages.map((m) => m.content)).toEqual(["Question ?", "Réponse."]);
+    expect(result.current.waiting).toBe(false);
+  });
+});
