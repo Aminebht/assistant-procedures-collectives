@@ -196,3 +196,52 @@ société ou est un mot ordinaire.
 Mesure (`openai/gpt-oss-20b`, juge exact) : pièges P1 à P3 à 1,00 ; aucune question refusée à
 tort parmi celles qui contiennent des mots ordinaires absents des pièces : C12, A5, A3b, B6,
 B7 à 1,00, A4 (0,67) et C14 (0,75) inchangées.
+
+## 18/11 — Mesure « après » : éval complète
+
+Même conditions que la mesure de départ : `openai/gpt-oss-20b`, voyage-4-lite, juge exact,
+19 questions, une passe.
+
+| Mesure | Avant | Après |
+|---|---|---|
+| justesse | 0,57 | **0,75** |
+| sources_precision | 0,59 | **0,94** |
+| sources_rappel | 0,85 | 0,84 |
+| abstention | 0,17 | **1,00** |
+| cloisonnement | 1,00 | 1,00 |
+
+| Question | Justesse avant | après | Commentaire |
+|---|---|---|---|
+| B6 (hors dossier) | 0 (refusée) | 1,00 | dossier retrouvé et nommé |
+| B7 (hors dossier) | 0 (refusée) | 1,00 | une section par dossier |
+| C15b (hors dossier) | 0 (refusée) | 1,00 | abstention fixe, sans LLM |
+| C15 | 0 | 1,00 | plus d'attribution du passif de Camaïeu à Orpea |
+| C11 | 0,50 | 1,00 | les deux montants contradictoires donnés |
+| A3 | 0,11 | 0,22 | toujours partiel : loyers dans d'autres passages que l'en-tête des baux |
+| C13 | 1,00 | 0 (exact) / **1,00 (juge LLM)** | réponse juste (lots 3, 12, 21) écrite « 3 » dans une colonne « Lot » : le contrôle exact attend « lot 3 » ou « Lille » |
+| C14 | 0,75 | 0,50 | juste mais incomplète (effectifs repris omis), variable d'une passe à l'autre ; 0,50 aussi au juge LLM |
+| A2b | 0 | 0 | page scannée non lue ; s'abstient honnêtement, mais une abstention sans source vaut 0 en précision et en rappel |
+| B9 | 0 | 0 | 6 baux trouvés, avenant ignoré (734 700 au lieu de 720 300) |
+| A1, A2, A3b, A3c, A4, A5, B8, B10, C12 | | inchangées | |
+
+Précision des sources : 1,00 sur toutes les questions sauf A2b (abstention). Rappel en légère
+baisse sur A1 et C11 : un chiffre donné sans citation ne fait pas de la pièce une source.
+
+**Lecture critique de l'éval.** Le contrôle exact compare des chaînes : il a noté 0 une réponse
+juste (C13) et il ne vérifie pas qu'un chiffre est rattaché au bon dossier. Il récompense
+aussi les réponses qui listent toutes les pièces (rappel) : l'ancienne version obtenait
+1,00 de rappel sur A2b en citant cinq pièces sans rapport, la nouvelle s'abstient et obtient 0.
+Une question qui bouge se rejoue (`--ids`), et une note surprenante se lit, réponse comprise.
+
+## Pistes pour la suite, mesurées
+
+- **Données structurées choisies par le type des pièces retrouvées.** Le type dominant des
+  passages (bail, avenant, contrat de prêt, déclaration de créance) dit quelle table interroger ;
+  le code joint les lignes calculées en SQL (loyers avec avenant appliqué, totaux). Vise B9 et
+  A3, sans décision du LLM.
+- **Nombre de passages selon la question.** Les questions précises ont leurs pièces utiles aux
+  rangs 1 à 3 ; les questions de liste aux rangs 8 à 11 (A3 : 11, A4 : 10), au-delà des 8
+  passages. Couper sur l'écart au meilleur score (courbe plate = question de liste).
+- **Recherche hybride** (dense et lexicale fusionnées par Qdrant) : sur « CA Go Sport », les
+  comptes annuels n'arrivaient qu'aux rangs 7 et 8 en dense.
+- **Lecture des pages scannées** (A2b : tableau d'amortissement).
