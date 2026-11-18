@@ -28,6 +28,9 @@ def test_citation_variants_written_by_the_llm():
     assert citer("Voir (Extraits 2 à 4)", EXTRAITS).texte == "Voir [1][2][3]"
     assert citer("| 342,8 | Extrait 4 |", EXTRAITS).texte == "| 342,8 | [1] |"
     assert citer("(Extrait 4, p. 1)", EXTRAITS).texte == "([1], p. 1)"
+    # Tiret insécable (U+2011), tel que gpt-oss l'écrit dans un intervalle.
+    assert citer("(Extraits 2\u20114)", EXTRAITS).texte == "[1][2][3]"
+    assert citer("(Extraits 1, 3\u20114)", EXTRAITS).texte == "[1][2]"
 
 
 def test_invented_extract_numbers_are_ignored():

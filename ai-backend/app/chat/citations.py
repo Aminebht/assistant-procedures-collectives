@@ -15,13 +15,15 @@ from dataclasses import dataclass
 from app.chat.schemas import Source
 from app.retrieval.search import Hit
 
-# « (Extrait 7) », « (extrait 1, 2) », « Extraits 7 et 8 », « Extraits 2 à 4 ».
+# « (Extrait 7) », « (extrait 1, 2) », « Extraits 7 et 8 », « Extraits 2 à 4 ». Les tirets
+# d'intervalle : trait d'union, insécable (U+2011, fréquent chez gpt-oss), demi-cadratin, etc.
+_TIRET = "-\u2010\u2011\u2012\u2013\u2014"
 _CITATION = re.compile(
     r"(?P<ouvrante>\(\s*)?\b[Ee]xtraits?\s+"
-    r"(?P<numeros>\d+(?:\s*(?:,|et|&|à|-|–)\s*\d+)*)"
+    r"(?P<numeros>\d+(?:\s*(?:,|et|&|à|[" + _TIRET + r"])\s*\d+)*)"
     r"(?P<fermante>\s*\))?"
 )
-_NUMERO = re.compile(r"(\d+)\s*(?:(?:à|-|–)\s*(\d+))?")
+_NUMERO = re.compile(r"(\d+)\s*(?:(?:à|[" + _TIRET + r"])\s*(\d+))?")
 
 # Formulations d'abstention, lues seulement quand la réponse ne cite aucun extrait : une réponse
 # citée qui dit « le lot 12 ne figure pas parmi les baux sous-loués » n'est pas une abstention.
