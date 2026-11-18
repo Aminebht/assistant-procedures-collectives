@@ -74,4 +74,14 @@ Décisions :
 | C15b (Orpea, hors dossier) | 0 (refusée) | 1,00 | abstention fixe, sans LLM ni indice de confiance |
 | C15 (Orpea, dans Camaïeu) | 0 | 1,00 | l'étiquette « dossier Camaïeu » suffit : plus d'attribution du passif de Camaïeu à Orpea |
 | B9 (total des loyers) | 0 | 0 | les 6 baux sont trouvés, mais l'avenant du lot 12 est ignoré : 734 700 au lieu de 720 300 |
-| A3b (contrôle, dans un dossier) | 1,00 | 1,00 | pas de régression |
+| A3b (contrôle, dans un dossier) | 1,00 | 1,00 | pas de régression sur A3b (les 12 autres questions dans un dossier seront vérifiées par l'éval complète « après » : l'étiquette de dossier change aussi leur invite) |
+
+Limites :
+- **L'abstention de C15b est déterministe seulement avec voyage-4-lite**, le seul modèle
+  étalonné. Avec Gemini ou en stub, aucun plancher : C15b part au LLM avec les extraits de
+  Camaïeu, et c'est la consigne qui doit tenir.
+- **Revue du code après coup :** la requête groupée demandait autant de groupes que de dossiers
+  (contraire à l'argument des 1 000 dossiers) ; elle s'arrête maintenant au plafond. Sans seuils
+  étalonnés, le budget de passages n'est plus partagé à l'aveugle entre dossiers : en stub, le
+  partage faisait tomber le rappel de B6 de 1 à 0 (une seule recherche sur les dossiers retenus :
+  B6 rappel 1, B7 justesse 0 → 0,50).

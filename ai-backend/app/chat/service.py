@@ -48,16 +48,27 @@ def answer_question(
             dossier := get_dossier(request.etude_id, request.dossier_id)
         ):
             noms[dossier.id] = dossier.nom  # dossier archivé : absent de list_dossiers
+        partager = False
+    elif nommes := routage.dossiers_nommes(request.question, dossiers):
+        retenus, partager = nommes, True
     else:
-        retenus = routage.dossiers_nommes(request.question, dossiers) or routage.choisir(
-            best_score_by_dossier(query, etude_id=request.etude_id, dossiers=list(noms)),
-            routage.seuils(query.using, settings),
-            settings.routage_plafond,
+        scores = best_score_by_dossier(
+            query,
+            etude_id=request.etude_id,
+            dossiers=list(noms),
+            limit=settings.routage_plafond,
+        )
+        retenus = routage.choisir(
+            scores, routage.seuils(query.using, settings), settings.routage_plafond
         )
         if not retenus:
             return AnswerResponse(answer=ABSTENTION_PORTEFEUILLE, confidence=None, sources=[])
+        # Sans seuils étalonnés, garder plusieurs dossiers ne signale pas une vraie égalité :
+        # une seule recherche sur l'ensemble, plutôt qu'un budget partagé à l'aveugle.
+        partager = routage.est_etalonne(query.using)
 
-    hits = passages(query, request.etude_id, retenus[: settings.routage_plafond], settings.top_k)
+    dossiers_cherches = retenus[: settings.routage_plafond]
+    hits = passages(query, request.etude_id, dossiers_cherches, settings.top_k, partager=partager)
     answer = provider.complete(SYSTEM_PROMPT, build_prompt(request.question, hits, noms))
     return AnswerResponse(
         answer=answer,
@@ -66,11 +77,16 @@ def answer_question(
     )
 
 
-def passages(query: QueryVector, etude_id: str, dossiers: list[str], top_k: int) -> list[Hit]:
-    """Les passages des dossiers retenus, budget partagé : une recherche globale pourrait être
-    accaparée par un seul dossier alors que la question les concerne tous."""
+def passages(
+    query: QueryVector, etude_id: str, dossiers: list[str], top_k: int, *, partager: bool
+) -> list[Hit]:
+    """Les passages des dossiers retenus. Budget partagé quand la question les concerne tous
+    (égalité réelle, dossiers nommés) : une recherche commune pourrait être accaparée par un
+    seul d'entre eux."""
     if len(dossiers) == 1:
         return search_vector(query, etude_id=etude_id, dossiers=dossiers[0], limit=top_k)
+    if not partager:
+        return search_vector(query, etude_id=etude_id, dossiers=dossiers, limit=top_k)
     hits = [
         hit
         for dossier, part in zip(dossiers, repartir(top_k, len(dossiers)), strict=True)

@@ -84,9 +84,10 @@ def search_vector(
 
 
 def best_score_by_dossier(
-    query: QueryVector, *, etude_id: str, dossiers: list[str]
+    query: QueryVector, *, etude_id: str, dossiers: list[str], limit: int
 ) -> dict[str, float]:
-    """Note de chaque dossier : le score de son meilleur passage (une seule requête groupée)."""
+    """Note des `limit` meilleurs dossiers : le score de leur meilleur passage. Une seule requête
+    groupée, de coût indépendant du nombre de dossiers de l'étude."""
     if not dossiers:
         return {}
     response = get_client().query_points_groups(
@@ -95,7 +96,7 @@ def best_score_by_dossier(
         query=query.vector,
         using=query.using,
         query_filter=scope_filter(etude_id, dossiers),
-        limit=len(dossiers),
+        limit=limit,
         group_size=1,
         with_payload=False,
     )

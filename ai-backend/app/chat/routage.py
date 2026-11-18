@@ -37,6 +37,10 @@ SANS_FILTRE = Seuils(plancher=0.0, ecart=math.inf)
 _FORMES = frozenset("sa sas sasu sarl sci snc eurl se enseigne".split())
 
 
+def est_etalonne(using: str) -> bool:
+    return using in SEUILS
+
+
 def seuils(using: str, settings: Settings) -> Seuils:
     defaut = SEUILS.get(using, SANS_FILTRE)
     return Seuils(
