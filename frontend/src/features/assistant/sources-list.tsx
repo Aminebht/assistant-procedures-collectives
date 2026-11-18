@@ -3,12 +3,12 @@ import { useState } from "react";
 import type { Source } from "@/api/schemas";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { FileIcon } from "@/features/documents/file-icon";
-import { PiecePreview, type PieceAOuvrir } from "@/features/documents/piece-preview";
+import type { PieceAOuvrir } from "@/features/documents/piece-preview";
 import { cn } from "@/lib/utils";
 
-export function SourcesList({ sources }: { sources: Source[] }) {
+/** `onOpen` : ouvre la pièce dans le panneau d'aperçu, à côté de la conversation. */
+export function SourcesList({ sources, onOpen }: { sources: Source[]; onOpen: (piece: PieceAOuvrir) => void }) {
   const [open, setOpen] = useState(true);
-  const [ouverte, setOuverte] = useState<PieceAOuvrir | null>(null);
   if (sources.length === 0) return null;
   return (
     <Collapsible open={open} onOpenChange={setOpen} className="border-t border-border pt-3">
@@ -24,7 +24,7 @@ export function SourcesList({ sources }: { sources: Source[] }) {
               <button
                 type="button"
                 aria-label={`Ouvrir ${s.nom_fichier}, page ${s.pages[0] ?? 1}`}
-                onClick={() => setOuverte({ documentId: s.document_id, nomFichier: s.nom_fichier, pages: s.pages })}
+                onClick={() => onOpen({ documentId: s.document_id, nomFichier: s.nom_fichier, pages: s.pages })}
                 className="group flex w-full items-center gap-3 rounded-lg border border-border px-3 py-2 text-left text-sm hover:border-primary"
               >
                 {/* Numéro du renvoi [n] de la réponse, dans le même ordre. */}
@@ -38,7 +38,6 @@ export function SourcesList({ sources }: { sources: Source[] }) {
           ))}
         </ul>
       </CollapsibleContent>
-      <PiecePreview piece={ouverte} onClose={() => setOuverte(null)} />
     </Collapsible>
   );
 }

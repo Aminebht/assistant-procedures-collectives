@@ -330,8 +330,10 @@ texte. Corrigé.
 
 ## 18/11 — Aperçu des pièces citées
 
-Un clic sur une source ouvre la pièce dans l'application, à la page citée, avec un bouton par
-page citée et « Télécharger ». C'est le geste quotidien de l'AJ : vérifier sur pièce, en un
+Un clic sur une source ouvre la pièce dans un panneau à droite de la conversation, à la page
+citée, avec un bouton par page citée et « Télécharger ». Une barre sépare les deux panneaux : on
+la fait glisser (ou flèches du clavier, double clic pour revenir au milieu), entre 25 et 75 %,
+et la largeur choisie est retenue dans le navigateur. C'est le geste quotidien de l'AJ : vérifier sur pièce, en un
 clic, le chiffre que l'assistant avance, sans quitter la conversation. La limite du README
 « pas d'aperçu des pièces » est levée.
 

@@ -2,11 +2,12 @@ import { Copy } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type { Message } from "@/api/schemas";
+import type { PieceAOuvrir } from "@/features/documents/piece-preview";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfidenceBar } from "./confidence-bar";
 import { SourcesList } from "./sources-list";
 
-export function AnswerCard({ message }: { message: Message }) {
+export function AnswerCard({ message, onOpenSource }: { message: Message; onOpenSource: (piece: PieceAOuvrir) => void }) {
   return (
     <div className="space-y-3 rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between">
@@ -37,7 +38,7 @@ export function AnswerCard({ message }: { message: Message }) {
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
           </div>
           {message.confidence !== null && <ConfidenceBar score={message.confidence} />}
-          <SourcesList sources={message.sources} />
+          <SourcesList sources={message.sources} onOpen={onOpenSource} />
         </>
       )}
     </div>

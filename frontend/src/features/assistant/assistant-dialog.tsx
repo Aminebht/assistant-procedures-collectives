@@ -5,6 +5,9 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { SplitPane } from "@/components/ui/split-pane";
+import { PieceViewer, type PieceAOuvrir } from "@/features/documents/piece-preview";
+import { cn } from "@/lib/utils";
 import { AnswerCard } from "./answer-card";
 import { useAssistantChat } from "./use-assistant-chat";
 
@@ -48,7 +51,13 @@ function wording(dossier: Dossier | null) {
   };
 }
 
-function AssistantConversation({ dossier }: { dossier: Dossier | null }) {
+function AssistantConversation({
+  dossier,
+  onOpenSource,
+}: {
+  dossier: Dossier | null;
+  onOpenSource: (piece: PieceAOuvrir) => void;
+}) {
   const { chatId, messages, waiting, error, ask, reset } = useAssistantChat(dossier?.id ?? null);
   const texts = wording(dossier);
   const [question, setQuestion] = useState("");
@@ -119,7 +128,7 @@ function AssistantConversation({ dossier }: { dossier: Dossier | null }) {
                 {m.content}
               </div>
             ) : (
-              <AnswerCard key={m.id} message={m} />
+              <AnswerCard key={m.id} message={m} onOpenSource={onOpenSource} />
             ),
           )
         )}
@@ -173,11 +182,40 @@ export function AssistantDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  // Pièce ouverte à droite de la conversation : la fenêtre s'élargit, une barre les sépare.
+  const [piece, setPiece] = useState<PieceAOuvrir | null>(null);
+  const fermer = (ouvert: boolean) => {
+    if (!ouvert) setPiece(null);
+    onOpenChange(ouvert);
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent hideClose className="h-[675px] max-h-[calc(100vh-2rem)] max-w-[900px] p-0">
+    <Dialog open={open} onOpenChange={fermer}>
+      <DialogContent
+        hideClose
+        className={cn(
+          "max-h-[calc(100vh-2rem)] overflow-hidden p-0",
+          piece ? "h-[calc(100vh-2rem)] max-w-[calc(100vw-2rem)]" : "h-[675px] max-w-[900px]",
+        )}
+      >
         {/* Démonté à la fermeture : pas d'historique, chaque ouverture repart de zéro. */}
-        {open && <AssistantConversation dossier={dossier} />}
+        {open && (
+          <SplitPane
+            label="Redimensionner la conversation et l'aperçu de la pièce"
+            cle="apc.assistant.partage"
+            defaultRatio={0.45}
+            left={<AssistantConversation dossier={dossier} onOpenSource={setPiece} />}
+            right={
+              piece && (
+                <PieceViewer
+                  // Une autre source (ou une autre page) recharge le panneau.
+                  key={`${piece.documentId}:${piece.pages.join(",")}`}
+                  piece={piece}
+                  onClose={() => setPiece(null)}
+                />
+              )
+            }
+          />
+        )}
       </DialogContent>
     </Dialog>
   );
