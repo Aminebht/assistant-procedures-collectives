@@ -62,7 +62,7 @@ def _montant(m: re.Match[str]) -> str:
     return f"{entier},{decimales}" if decimales else entier
 
 
-def _present(element: str, reponse: str) -> bool:
+def present(element: str, reponse: str) -> bool:
     """Un élément est présent si l'une de ses variantes (séparées par « | ») l'est, à la lettre
     près ou sous une formulation équivalente (voir `canonique`).
 
@@ -92,11 +92,11 @@ def justesse_exacte(reponse: str, alternatives: list[list[str]]) -> float:
     alternatives = [alt for alt in alternatives if alt]
     if not alternatives:
         return 1.0
-    return max(sum(_present(e, reponse) for e in alt) / len(alt) for alt in alternatives)
+    return max(sum(present(e, reponse) for e in alt) / len(alt) for alt in alternatives)
 
 
 def contient_interdit(reponse: str, interdits: list[str]) -> list[str]:
-    return [i for i in interdits if _present(i, reponse)]
+    return [i for i in interdits if present(i, reponse)]
 
 
 def est_abstention(reponse: str) -> bool:

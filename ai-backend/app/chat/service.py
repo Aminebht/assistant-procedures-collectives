@@ -17,6 +17,7 @@ n'a pas non plus de sources.
 """
 
 import logging
+from dataclasses import dataclass
 from decimal import Decimal
 
 import httpx
@@ -44,7 +45,7 @@ from app.retrieval.search import (
     termes_absents,
 )
 from app.tools import metier
-from app.tools.data import count_structured, get_dossier, list_dossiers
+from app.tools.data import Dossier, count_structured, get_dossier, list_dossiers
 from app.tools.registry import TOOLS
 
 log = logging.getLogger(__name__)
@@ -57,35 +58,45 @@ ABSTENTION_PORTEFEUILLE = (
 )
 
 
-def answer_question(
-    request: AnswerRequest, provider: LLMProvider, embedder: EmbeddingProvider | None
-) -> AnswerResponse:
+@dataclass
+class Recherche:
+    """Ce que la recherche, sans LLM, donne à la suite : dossiers cherchés et passages."""
+
+    noms: dict[str, str]
+    fiches: dict[str, Dossier]
+    portefeuille: bool
+    dossiers_cherches: list[str]
+    hits: list[Hit]
+
+
+def rechercher(
+    etude_id: str, dossier_id: str | None, question: str, embedder: EmbeddingProvider | None
+) -> Recherche:
+    """Choix des dossiers (page du dossier, dossier nommé ou vote) et passages envoyés au LLM.
+
+    Partagé par la réponse et par la mesure du rappel de la recherche (`eval/rappel.py`).
+    """
     settings = get_settings()
-    dossiers = list_dossiers(request.etude_id)
+    dossiers = list_dossiers(etude_id)
     noms = {d.id: d.nom for d in dossiers}
     fiches = {d.id: d for d in dossiers}
-    query = query_vector(request.question, embedder)
+    query = query_vector(question, embedder)
 
     # Portée « portefeuille » possible seulement sans dossier ouvert ni nommé : une question
     # posée dans un dossier garde le pipeline du dossier.
     portefeuille = False
-    if request.dossier_id:
-        retenus = [request.dossier_id]
-        if request.dossier_id not in noms and (
-            dossier := get_dossier(request.etude_id, request.dossier_id)
-        ):
+    if dossier_id:
+        retenus = [dossier_id]
+        if dossier_id not in noms and (dossier := get_dossier(etude_id, dossier_id)):
             noms[dossier.id] = dossier.nom  # dossier archivé : absent de list_dossiers
             fiches[dossier.id] = dossier
         partager = False
-    elif nommes := routage.dossiers_nommes(request.question, dossiers):
+    elif nommes := routage.dossiers_nommes(question, dossiers):
         retenus, partager = nommes, True
     else:
         portefeuille = True
         scores = best_score_by_dossier(
-            query,
-            etude_id=request.etude_id,
-            dossiers=list(noms),
-            limit=settings.routage_plafond,
+            query, etude_id=etude_id, dossiers=list(noms), limit=settings.routage_plafond
         )
         retenus = routage.choisir(
             scores, routage.seuils(query.using, settings), settings.routage_plafond
@@ -95,14 +106,26 @@ def answer_question(
         partager = routage.est_etalonne(query.using)
 
     dossiers_cherches = retenus[: settings.routage_plafond]
-    avec_outils = settings.llm_tools and isinstance(provider, ToolCallingProvider)
-    if not dossiers_cherches and not (portefeuille and avec_outils):
-        return AnswerResponse(answer=ABSTENTION_PORTEFEUILLE, confidence=None, sources=[])
     hits = (
-        passages(query, request.etude_id, dossiers_cherches, settings.top_k, partager=partager)
+        passages(query, etude_id, dossiers_cherches, settings.top_k, partager=partager)
         if dossiers_cherches
         else []
     )
+    return Recherche(noms, fiches, portefeuille, dossiers_cherches, hits)
+
+
+def answer_question(
+    request: AnswerRequest, provider: LLMProvider, embedder: EmbeddingProvider | None
+) -> AnswerResponse:
+    settings = get_settings()
+    recherche = rechercher(request.etude_id, request.dossier_id, request.question, embedder)
+    noms, fiches = recherche.noms, recherche.fiches
+    portefeuille, dossiers_cherches = recherche.portefeuille, recherche.dossiers_cherches
+    hits = recherche.hits
+
+    avec_outils = settings.llm_tools and isinstance(provider, ToolCallingProvider)
+    if not dossiers_cherches and not (portefeuille and avec_outils):
+        return AnswerResponse(answer=ABSTENTION_PORTEFEUILLE, confidence=None, sources=[])
     # Preuve mot à mot, sans LLM : les mots de la question absents des pièces (« pimkie ») ;
     # sur tout le portefeuille quand la question y porte, sinon sur les dossiers consultés.
     if portefeuille:

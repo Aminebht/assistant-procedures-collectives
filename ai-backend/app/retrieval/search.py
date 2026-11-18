@@ -86,6 +86,44 @@ def search_vector(
     return [_hit(point.score, point.payload) for point in response.points if point.payload]
 
 
+@dataclass(frozen=True)
+class PassageIndexe:
+    """Un passage tel qu'il est rangé dans l'index, avec sa position dans la pièce."""
+
+    document_id: str
+    dossier_id: str
+    nom_fichier: str
+    position: int
+    page: int
+    text: str
+
+
+def passages_indexes(*, etude_id: str, dossiers: list[str]) -> list[PassageIndexe]:
+    """Tous les passages des dossiers donnés, par pièce et dans l'ordre (mesure du rappel)."""
+    client, collection = get_client(), get_settings().qdrant_collection
+    filtre = scope_filter(etude_id, dossiers)
+    resultat: list[PassageIndexe] = []
+    offset = None
+    while True:
+        points, offset = client.scroll(
+            collection, scroll_filter=filtre, limit=256, offset=offset, with_payload=True
+        )
+        resultat += [
+            PassageIndexe(
+                document_id=p.payload["document_id"],
+                dossier_id=p.payload.get("dossier_id", ""),
+                nom_fichier=p.payload["nom_fichier"],
+                position=p.payload["chunk_index"],
+                page=p.payload["page"],
+                text=p.payload["text"],
+            )
+            for p in points
+            if p.payload
+        ]
+        if offset is None:
+            return sorted(resultat, key=lambda p: (p.document_id, p.position))
+
+
 def best_score_by_dossier(
     query: QueryVector, *, etude_id: str, dossiers: list[str], limit: int
 ) -> dict[str, float]:

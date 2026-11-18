@@ -19,7 +19,7 @@ AI := ai-backend
 BACK := backend
 FRONT := frontend
 
-.PHONY: help install up down db db-reset restore dev check test eval eval-rapide eval-stub reindex secrets corpus
+.PHONY: help install up down db db-reset restore dev check test eval eval-rapide eval-stub rappel reindex secrets corpus
 
 help: ## Affiche cette aide
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  make %-12s %s\n", $$1, $$2}'
@@ -77,6 +77,9 @@ eval-rapide: ## Cinq questions seulement (un quart du quota d'une éval complèt
 
 eval-stub: ## L'éval complète sans clé, en mode stub
 	$(MAKE) eval LLM_PROVIDER=stub
+
+rappel: db restore ## Rappel de la recherche, sans LLM (SET=fichier.yaml, RAPPEL_ARGS="--ids A1 --reponses <json>")
+	cd $(AI) && PYTHONPATH=.:../eval uv run --with pyyaml==6.0.2 python ../eval/rappel.py "../$(SET)" $(RAPPEL_ARGS)
 
 reindex: db restore ## Revectorise ce qui a changé et réécrit le snapshot (REINDEX_ARGS="--embeddings voyage,gemini")
 	cd $(AI) && uv run python -m app.retrieval.ingest --snapshot $(REINDEX_ARGS)
