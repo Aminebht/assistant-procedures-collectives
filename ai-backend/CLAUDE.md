@@ -7,6 +7,9 @@
   vecteurs inchangés de la collection, calcule ce qui manque ; voir le docstring de
   `app/retrieval/ingest.py`). Il restaure d'abord la collection : sans elle, rien n'est repris
   et le snapshot réécrit perd les vecteurs de l'autre fournisseur.
+- Auditer le découpage avant de réindexer : `make audit [AUDIT_ARGS=--detail]`
+  (`app/retrieval/audit.py`), sans vecteur ni base : lignes de tableau séparées de leur en-tête,
+  phrases coupées, passages sans titre, filigrane, texte perdu, pages scannées.
 
 Modules : `app/chat` (réponse), `app/retrieval` (découpage, index, recherche, snapshot),
 `app/llm` (Groq, Gemini ou stub), `app/embeddings` (Voyage ou Gemini, cache disque des
