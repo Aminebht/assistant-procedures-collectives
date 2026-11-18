@@ -17,8 +17,40 @@ function suggestedQuestions(debiteur: string): string[] {
   ];
 }
 
-function AssistantConversation({ dossier }: { dossier: Dossier }) {
-  const { chatId, messages, waiting, error, ask, reset } = useAssistantChat(dossier.id);
+/** Questions sans dossier nommé : l'assistant retrouve lui-même le ou les dossiers. */
+const PORTFOLIO_QUESTIONS = [
+  "Quelles créances l'URSSAF a-t-elle déclarées ?",
+  "Quel repreneur a été retenu, et pour quel prix ?",
+  "Quels baux sont sous-loués, et à qui ?",
+  "Quelles banques ont accordé des prêts, et pour quels montants ?",
+];
+
+/** Textes de la conversation : dans un dossier, ou sur tout le portefeuille (dossier `null`). */
+function wording(dossier: Dossier | null) {
+  if (dossier) {
+    return {
+      badge: `${dossier.documents_count} sources`,
+      description: `Questions sur les documents du dossier ${dossier.nom}`,
+      title: "Interrogez ce dossier",
+      intro: "Posez une question sur les documents du dossier. Les réponses citent les pièces utilisées.",
+      suggestions: suggestedQuestions(dossier.debiteur),
+      placeholder: "Posez une question sur ce dossier...",
+    };
+  }
+  return {
+    badge: "Tout le portefeuille",
+    description: "Questions sur l'ensemble des dossiers de votre étude",
+    title: "Interrogez votre portefeuille",
+    intro:
+      "Posez une question sur vos dossiers, même sans les nommer : l'assistant retrouve le ou les dossiers concernés. Les réponses citent les pièces utilisées.",
+    suggestions: PORTFOLIO_QUESTIONS,
+    placeholder: "Posez une question sur vos dossiers...",
+  };
+}
+
+function AssistantConversation({ dossier }: { dossier: Dossier | null }) {
+  const { chatId, messages, waiting, error, ask, reset } = useAssistantChat(dossier?.id ?? null);
+  const texts = wording(dossier);
   const [question, setQuestion] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -38,8 +70,8 @@ function AssistantConversation({ dossier }: { dossier: Dossier }) {
           <MessageSquare className="h-4 w-4 text-primary" aria-hidden />
         </span>
         <DialogTitle className="text-base">Assistant</DialogTitle>
-        <Badge variant="outline">{dossier.documents_count} sources</Badge>
-        <DialogDescription className="sr-only">Questions sur les documents du dossier {dossier.nom}</DialogDescription>
+        <Badge variant="outline">{texts.badge}</Badge>
+        <DialogDescription className="sr-only">{texts.description}</DialogDescription>
         <div className="ml-auto flex items-center gap-1">
           {chatId && (
             <button
@@ -63,12 +95,10 @@ function AssistantConversation({ dossier }: { dossier: Dossier }) {
             <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-secondary">
               <HelpCircle className="h-5 w-5 text-primary" aria-hidden />
             </span>
-            <h3 className="text-lg font-semibold">Interrogez ce dossier</h3>
-            <p className="text-sm text-muted-foreground">
-              Posez une question sur les documents du dossier. Les réponses citent les pièces utilisées.
-            </p>
+            <h3 className="text-lg font-semibold">{texts.title}</h3>
+            <p className="text-sm text-muted-foreground">{texts.intro}</p>
             <div className="mt-2 w-full space-y-2">
-              {suggestedQuestions(dossier.debiteur).map((q) => (
+              {texts.suggestions.map((q) => (
                 <button
                   key={q}
                   type="button"
@@ -108,7 +138,7 @@ function AssistantConversation({ dossier }: { dossier: Dossier }) {
           <Textarea
             rows={2}
             value={question}
-            placeholder="Posez une question sur ce dossier..."
+            placeholder={texts.placeholder}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
@@ -138,7 +168,8 @@ export function AssistantDialog({
   open,
   onOpenChange,
 }: {
-  dossier: Dossier;
+  /** `null` : l'assistant interroge tout le portefeuille de l'étude (page d'accueil). */
+  dossier: Dossier | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {

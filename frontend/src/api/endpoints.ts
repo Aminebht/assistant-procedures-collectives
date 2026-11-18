@@ -46,7 +46,8 @@ export const api = {
     dossier_id?: string;
   }) => apiFetch("/meetings", reunionSchema, { method: "POST", body }),
 
-  createChat: (dossierId: string) =>
+  /** `null` : conversation sur tout le portefeuille, l'assistant retrouve le ou les dossiers. */
+  createChat: (dossierId: string | null) =>
     apiFetch("/chats", chatSchema, { method: "PUT", body: { dossier_id: dossierId } }),
   postMessage: (chatId: string, content: string) =>
     apiFetch(`/chats/${chatId}/messages`, postMessageResponseSchema, {

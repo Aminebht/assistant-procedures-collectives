@@ -1,4 +1,4 @@
-import { Plus, Search } from "lucide-react";
+import { MessageSquare, Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { api } from "@/api/endpoints";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { Segmented } from "@/components/ui/tabs";
+import { AssistantDialog } from "@/features/assistant/assistant-dialog";
 import { DossierCard } from "@/features/dossiers/dossier-card";
 import { useAsync } from "@/lib/use-async";
 
@@ -14,6 +15,7 @@ type Filtre = "actifs" | "archives";
 export function HomePage() {
   const [filtre, setFiltre] = useState<Filtre>("actifs");
   const [recherche, setRecherche] = useState("");
+  const [assistantOuvert, setAssistantOuvert] = useState(false);
   const { data: dossiers, loading, error } = useAsync(() => api.dossiers(filtre === "archives"), [filtre]);
 
   const terme = recherche.trim().toLowerCase();
@@ -21,10 +23,20 @@ export function HomePage() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
-      <section className="flex h-40 flex-col justify-center rounded-lg bg-secondary px-8">
-        <h1 className="text-2xl font-semibold">Bienvenue sur l’Assistant procédures collectives</h1>
-        <p className="text-muted-foreground">Gérez vos dossiers et documents efficacement.</p>
+      <section className="flex min-h-40 flex-wrap items-center justify-between gap-4 rounded-lg bg-secondary px-8 py-6">
+        <div>
+          <h1 className="text-2xl font-semibold">Bienvenue sur l’Assistant procédures collectives</h1>
+          <p className="text-muted-foreground">Gérez vos dossiers et documents efficacement.</p>
+        </div>
+        <Button
+          variant="outline"
+          aria-label="Interroger tout le portefeuille avec l'assistant"
+          onClick={() => setAssistantOuvert(true)}
+        >
+          <MessageSquare className="h-4 w-4 text-primary" /> Interroger mon portefeuille
+        </Button>
       </section>
+      <AssistantDialog dossier={null} open={assistantOuvert} onOpenChange={setAssistantOuvert} />
 
       <div className="flex items-center gap-3">
         <h2 className="text-xl font-semibold">{filtre === "actifs" ? "Dossiers actifs" : "Dossiers archivés"}</h2>

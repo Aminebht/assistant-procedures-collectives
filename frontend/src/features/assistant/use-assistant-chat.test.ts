@@ -64,6 +64,15 @@ describe("useAssistantChat", () => {
     expect(calls).toHaveLength(4);
   });
 
+  it("crée une conversation sans dossier depuis l'accueil", async () => {
+    const { result } = renderHook(() => useAssistantChat(null));
+
+    await act(() => result.current.ask("Question ?"));
+    const [, put] = vi.mocked(fetch).mock.calls[0] as [string, RequestInit];
+    expect(put.method).toBe("PUT");
+    expect(JSON.parse(String(put.body))).toEqual({ dossier_id: null });
+  });
+
   it("réutilise la conversation pour la question suivante", async () => {
     const { result } = renderHook(() => useAssistantChat("d1"));
     await act(() => result.current.ask("Question ?"));

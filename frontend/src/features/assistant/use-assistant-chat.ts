@@ -13,8 +13,9 @@ const isPending = (messages: Message[]) => {
  * Conversation avec l'assistant, comme sur la plateforme : PUT /chats à la première question,
  * POST du message, puis interrogation de GET …/messages jusqu'à la réponse (pas de streaming).
  * Le back borne l'attente (`AI_TIMEOUT_MS`) : une réponse finit toujours `done` ou `error`.
+ * `dossierId` à `null` : conversation sur tout le portefeuille (page d'accueil).
  */
-export function useAssistantChat(dossierId: string) {
+export function useAssistantChat(dossierId: string | null) {
   const [chatId, setChatId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [waiting, setWaiting] = useState(false);
