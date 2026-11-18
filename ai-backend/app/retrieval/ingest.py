@@ -24,6 +24,7 @@ from app.config import get_settings
 from app.db import connect
 from app.embeddings.base import vector_name
 from app.embeddings.factory import build_embedder
+from app.ocr import get_ocr
 from app.retrieval.chunking import Passage, pdf_passages
 from app.retrieval.lexical import sparse_vector
 from app.retrieval.snapshot import save_snapshot
@@ -50,8 +51,10 @@ def load_records() -> list[Record]:
     with connect() as conn:
         documents = conn.execute(_DOCUMENTS).fetchall()
     records = []
+    ocr = get_ocr()  # OCR_PROVIDER : les pages scannées ne sont lues qu'avec un OCR
     for doc in documents:
-        for index, passage in enumerate(pdf_passages(str(settings.corpus_dir / doc["chemin"]))):
+        chemin = str(settings.corpus_dir / doc["chemin"])
+        for index, passage in enumerate(pdf_passages(chemin, ocr)):
             point_id = uuid.uuid5(uuid.NAMESPACE_URL, f"{doc['document_id']}:{index}")
             records.append(Record(str(point_id), doc, index, passage))
     print(f"{len(documents)} pièces, {len(records)} passages")

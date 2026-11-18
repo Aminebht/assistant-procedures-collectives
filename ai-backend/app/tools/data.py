@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from app.config import get_settings
 from app.db import connect
-from app.retrieval.chunking import TEXT_FLAGS
+from app.retrieval.chunking import page_text
 
 
 class Dossier(BaseModel):
@@ -349,4 +349,4 @@ def read_page(etude_id: str, document_id: str, page: int) -> str | None:
     with pymupdf.open(get_settings().corpus_dir / row["chemin"]) as pdf:
         if not 1 <= page <= pdf.page_count:
             return None
-        return pdf[page - 1].get_text("text", sort=True, flags=TEXT_FLAGS)
+        return page_text(pdf[page - 1])

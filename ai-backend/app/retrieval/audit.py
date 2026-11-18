@@ -13,10 +13,12 @@ pièces :
 - passages sans titre : aucun titre de la pièce ni de section dans le passage ;
 - passages pollués par le filigrane (« DOCUMENT FICTIF », nombre coupé par des lettres) ;
 - mots de la page absents de tous ses passages (texte perdu) ;
-- pages qui portent une image : son texte n'est pas lu (page scannée).
+- pages qui portent une image dont le texte n'est pas lu : page scannée, sans OCR
+  (`OCR_PROVIDER`), ou que l'OCR n'a pas lue.
 
-Il ne coûte aucun appel : on peut retoucher le découpage et relancer l'audit jusqu'à ce qu'il soit
-propre, puis réindexer une seule fois.
+Il ne coûte aucun appel (avec `OCR_PROVIDER`, une image n'est lue qu'une fois, puis lue dans le
+cache) : on peut retoucher le découpage et relancer l'audit jusqu'à ce qu'il soit propre, puis
+réindexer une seule fois.
 
     uv run python -m app.retrieval.audit [--detail]
 """
@@ -30,7 +32,8 @@ from pathlib import Path
 import pymupdf
 
 from app.config import get_settings
-from app.retrieval.chunking import TEXT_FLAGS, Passage, pdf_passages
+from app.ocr import get_ocr
+from app.retrieval.chunking import NOTE_OCR, TEXT_FLAGS, Passage, pdf_passages
 
 FILIGRANE = "DOCUMENT FICTIF"
 # Les mots du filigrane, ou un nombre coupé par ses lettres (« 1 650test000 € ») : un mot en
@@ -204,7 +207,7 @@ def auditer(
             c.lignes_coupees += coupees
             c.lignes_orphelines += orphelines
         c.mots_perdus += mots_perdus(page, de_la_page, piece)
-        if page.image:
+        if page.image and not any(NOTE_OCR in t for t in de_la_page):
             c.pages_image.append(f"{piece}, p. {page.numero}")
     c.frontieres, c.coupures = coupures(textes, piece, titres)
     c.sans_titre = sans_titre(textes, titres, piece)
@@ -220,7 +223,7 @@ def rapport(c: Constats, detail: bool) -> str:
         ("Passages sans titre de pièce ni de section", c.sans_titre, f"{c.passages} passages"),
         ("Passages pollués par le filigrane", c.filigrane, f"{c.passages} passages"),
         ("Mots perdus", c.mots_perdus, f"{c.pages} pages"),
-        ("Pages avec une image (texte non lu)", c.pages_image, f"{c.pages} pages"),
+        ("Pages avec une image non lue", c.pages_image, f"{c.pages} pages"),
     ]
     lignes = [
         "| Contrôle | Trouvés | Sur |",
@@ -234,7 +237,7 @@ def rapport(c: Constats, detail: bool) -> str:
             ("Coupures", c.coupures),
             ("Filigrane", c.filigrane),
             ("Mots perdus", c.mots_perdus),
-            ("Pages avec une image", c.pages_image),
+            ("Pages avec une image non lue", c.pages_image),
         ]:
             if trouves:
                 lignes += ["", f"## {titre}", "", *(f"- {t}" for t in trouves)]
@@ -246,9 +249,15 @@ def main() -> None:
     parser.add_argument("--detail", action="store_true", help="liste chaque constat")
     args = parser.parse_args()
     racine = get_settings().corpus_dir
+    # Avec OCR_PROVIDER, les images sont lues comme à l'indexation (cache : une seule fois).
+    ocr = get_ocr()
+
+    def decouper(chemin: str) -> list[Passage]:
+        return pdf_passages(chemin, ocr)
+
     total = Constats()
     for chemin in sorted(racine.rglob("*.pdf")):
-        total.ajouter(auditer(chemin, str(chemin.relative_to(racine))))
+        total.ajouter(auditer(chemin, str(chemin.relative_to(racine)), decouper))
     print(rapport(total, args.detail))
 
 

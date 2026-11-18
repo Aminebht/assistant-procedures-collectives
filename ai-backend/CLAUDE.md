@@ -13,7 +13,8 @@
 
 Modules : `app/chat` (réponse), `app/retrieval` (découpage, index, recherche, snapshot),
 `app/llm` (Groq, Gemini ou stub), `app/embeddings` (Voyage ou Gemini, cache disque des
-questions), `app/ratelimit.py`
+questions), `app/ocr` (OCR des pages scannées à l'indexation, `OCR_PROVIDER=aucun|gemini`, cache
+disque), `app/ratelimit.py`
 (limites des paliers gratuits, attente sur 429), `app/tools` (registre d'outils, vide, et accès aux données).
 Route appelée par le backend : `POST /v1/assistant/reply` (jeton interne).
 

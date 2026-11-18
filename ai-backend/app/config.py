@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     # Cache disque des embeddings de questions (app/embeddings/cache.py), relatif à la racine du
     # dépôt ; vide : pas de cache.
     embedding_cache: str = ".cache/embeddings-questions.sqlite"
+    # OCR des images des pièces à l'indexation (app/ocr) : aucun (défaut, les pages scannées ne
+    # sont pas lues) ou gemini. Modèle vide : celui de Gemini comme LLM. Cache : une image n'est
+    # lue qu'une fois.
+    ocr_provider: Literal["aucun", "gemini"] = "aucun"
+    ocr_model: str = ""
+    ocr_cache: str = ".cache/ocr.sqlite"
 
     groq_api_key: str = ""
     voyage_api_key: str = ""

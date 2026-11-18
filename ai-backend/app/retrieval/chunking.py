@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 import pymupdf
 
+from app.ocr import OcrProvider
+
 # Options d'extraction par défaut, sans conserver les ligatures (« ﬁ » devient « fi »).
 TEXT_FLAGS = pymupdf.TEXT_PRESERVE_WHITESPACE | pymupdf.TEXT_MEDIABOX_CLIP
 
@@ -22,9 +24,12 @@ class Tableau:
 
     entete: str
     lignes: tuple[str, ...]
+    # Une mention répétée en tête de chaque morceau (tableau lu par OCR).
+    note: str = ""
 
     def texte(self, lignes: tuple[str, ...] | None = None) -> str:
-        return "\n".join([self.entete, *(self.lignes if lignes is None else lignes)])
+        debut = [self.note, self.entete] if self.note else [self.entete]
+        return "\n".join([*debut, *(self.lignes if lignes is None else lignes)])
 
 
 @dataclass(frozen=True)
@@ -172,13 +177,13 @@ def _morceaux(paragraph: str, max_chars: int, overlap: int) -> list[str]:
     return resultat
 
 
-def pdf_passages(path: str) -> list[Passage]:
-    """Passages d'un PDF, page par page. Seul le texte est lu : les images sont ignorées."""
+def pdf_passages(path: str, ocr: OcrProvider | None = None) -> list[Passage]:
+    """Passages d'un PDF, page par page. Les images ne sont lues qu'avec un OCR."""
     passages: list[Passage] = []
     contexte: list[Titre] = []  # titres en cours, d'une page à la suivante
     with pymupdf.open(path) as doc:
         for page_number, page in enumerate(doc, start=1):
-            chunks = chunk_blocs(page_blocs(page), contexte=contexte)
+            chunks = chunk_blocs(page_blocs(page, ocr), contexte=contexte)
             passages.extend(Passage(page_number, c) for c in chunks)
     return passages
 
@@ -195,19 +200,62 @@ ECART_PARAGRAPHE = 0.6
 # une section, 10,5 pour une sous-section.
 TAILLE_TITRE = 10.4
 
+# Image lue par OCR : assez grande pour porter du texte, rendue assez fine pour le lire.
+LARGEUR_IMAGE, HAUTEUR_IMAGE, RESOLUTION_OCR = 100.0, 50.0, 200
+NOTE_OCR = "Texte lu par OCR sur une image (page scannée) : à vérifier sur la pièce."
+_SEPARATION = re.compile(r"^[\s|:+-]+$")
+
+
+def blocs_ocr(texte: str) -> list[Bloc]:
+    """Le texte rendu par l'OCR en blocs : des lignes « a | b » qui se suivent font un tableau
+    (première ligne en en-tête), le reste des paragraphes ; chaque bloc porte `NOTE_OCR`.
+
+    Tolère un tableau Markdown (« | a | b | », ligne « |---| ») et un bloc ``` autour.
+    """
+    blocs: list[Bloc] = []
+    tableau: list[str] = []
+    paragraphe: list[str] = []
+
+    def clore() -> None:
+        if tableau:
+            blocs.append(Tableau(tableau[0], tuple(tableau[1:]), note=NOTE_OCR))
+            tableau.clear()
+        if paragraphe:
+            blocs.append("\n".join([NOTE_OCR, *paragraphe]))
+            paragraphe.clear()
+
+    for brute in texte.splitlines():
+        ligne = brute.strip()
+        if ligne.startswith("```") or (ligne and "|" in ligne and _SEPARATION.match(ligne)):
+            continue
+        if "|" in ligne:
+            if paragraphe:
+                clore()
+            cellules = [c.strip() for c in ligne.strip("|").split("|")]
+            tableau.append(" | ".join(cellules))
+        elif ligne:
+            if tableau:
+                clore()
+            paragraphe.append(ligne)
+        else:
+            clore()
+    clore()
+    return blocs
+
+
 # Un mot de la page : (x0, y0, x1, y1, texte, ...), comme `page.get_text("words")`.
 Mot = tuple
 
 
-def page_text(page: pymupdf.Page) -> str:
+def page_text(page: pymupdf.Page, ocr: OcrProvider | None = None) -> str:
     """Le texte d'une page tel que le découpage le lit (voir `page_blocs`)."""
     return "\n\n".join(
         b if isinstance(b, str) else b.texte() if isinstance(b, Tableau) else b.texte
-        for b in page_blocs(page)
+        for b in page_blocs(page, ocr)
     )
 
 
-def page_blocs(page: pymupdf.Page) -> list[Bloc]:
+def page_blocs(page: pymupdf.Page, ocr: OcrProvider | None = None) -> list[Bloc]:
     """Paragraphes et tableaux d'une page, dans l'ordre de lecture, sans le texte incliné ni le
     bandeau.
 
@@ -216,7 +264,8 @@ def page_blocs(page: pymupdf.Page) -> list[Bloc]:
     écartés. Les tableaux (`find_tables`, sur les traits de la page) sont lus cellule par cellule :
     lu par lignes, le texte d'une cellule sur deux lignes se mêle à celui des cellules voisines.
     Les autres mots sont regroupés en lignes, et les lignes en paragraphes ; une ligne en gras,
-    plus grande que le texte courant, est un titre.
+    plus grande que le texte courant, est un titre. Avec un `ocr`, une image sans texte par-dessus
+    (page scannée) est lue, et son texte entre à sa place, marqué comme lu par OCR.
     """
     exclues: set[tuple[int, int]] = set()
     niveaux: dict[tuple[int, int], int] = {}
@@ -232,6 +281,15 @@ def page_blocs(page: pymupdf.Page) -> list[Bloc]:
     mots = [w for w in page.get_text("words", flags=TEXT_FLAGS) if (w[5], w[6]) not in exclues]
 
     blocs: list[tuple[float, Bloc]] = []
+    if ocr is not None:
+        for image in page.get_image_info():
+            cadre = pymupdf.Rect(image["bbox"]) & page.rect
+            # Un logo, ou une image sous une couche de texte (déjà lue), n'est pas relu.
+            if cadre.width < LARGEUR_IMAGE or cadre.height < HAUTEUR_IMAGE or _dans(mots, cadre):
+                continue
+            png = page.get_pixmap(clip=cadre, dpi=RESOLUTION_OCR).tobytes("png")
+            for k, bloc in enumerate(blocs_ocr(ocr.lire(png))):
+                blocs.append((cadre.y0 + k * 1e-3, bloc))
     for table in page.find_tables().tables:
         cadre = pymupdf.Rect(table.bbox)
         lignes = []
