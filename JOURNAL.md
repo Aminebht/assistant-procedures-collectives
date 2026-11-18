@@ -572,6 +572,41 @@ travers, manuscrite ou tamponnée lira moins bien, d'où la mention « à vérif
 chiffre à chiffre. Sur le palier gratuit, Google peut se servir des images envoyées : acceptable
 pour ce corpus fictif, pas pour de vraies pièces (palier payant sans réutilisation, ou OCR local).
 
+## 18/11 — Index refait : mesure
+
+Réindexé une fois, le découpage terminé : 173 passages (OCR compris), vecteurs Voyage et Gemini
+recalculés. Mêmes conditions que les mesures précédentes (`openai/gpt-oss-20b`, juge exact, 19
+questions, une passe).
+
+| Mesure | Départ | Mesure finale | Index refait |
+|---|---|---|---|
+| justesse | 0,57 | 0,90 | **0,98** |
+| sources_precision | 0,59 | 0,94 | 0,97 |
+| sources_rappel | 0,85 | 0,92 | **1,00** |
+| abstention | 0,17 | 1,00 | 1,00 |
+| cloisonnement | 1,00 | 1,00 | 1,00 |
+
+- **A2b** 0 → 1,00 : l'intérêt de l'échéance du 15/01/2023, lu par OCR sur le tableau scanné.
+- **A4** 0,67 → 1,00 : la ligne Outdoor Dauphiné, maintenant sous l'en-tête de son tableau, est
+  reprise dans la réponse.
+- **C14** 0,50 → 1,00 : les 41 et 64 salariés, et les conditions des deux offres.
+- **A1** 0,86 → 0,71, à lire : la réponse écrit « Cyber‑attaque » (le contrôle exact attend
+  « cyberattaque »), et pour le court terme elle dit ne pas trouver l'information au lieu de
+  donner, comme avant, les prêts bancaires à sa place. Le 220,3 M€ reste hors des 8 passages
+  (rang 13, passage voisin d'un passage envoyé).
+- **C14, précision des sources 0,43** : la réponse est juste mais ne cite aucun extrait ; le repli
+  affiche alors toutes les pièces lues, déclarations de créance comprises.
+- Pièges P1 à P4 et choix du dossier (B6, B7, C15, C15b) : 1,00, le plancher de 0,40 tient avec
+  le contexte en tête des passages.
+
+Rappel de la recherche, croisé avec ces réponses : 1 élément reçu et pas utilisé (au lieu de 3),
+1 jamais reçu (au lieu de 3). Deux reculs de la recherche, rattrapés par les outils SQL : pour A2,
+sept des huit passages envoyés sont des morceaux des deux tableaux d'amortissement (même
+contexte, même en-tête, vecteurs presque identiques) et le contrat Lys & Deûle sort ; pour A3c,
+de petits passages de fin de bail (« Article 9 › Fait à Roubaix… ») se classent haut grâce à leur
+contexte. Dans les deux cas, une même pièce prend plusieurs places : piste suivante, limiter le
+nombre de passages d'une même pièce parmi les 8.
+
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
 L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels
