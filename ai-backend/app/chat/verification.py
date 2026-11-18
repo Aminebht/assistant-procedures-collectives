@@ -96,5 +96,7 @@ def _sans_renvois(texte: str) -> str:
 
 
 def _normalise(texte: str) -> str:
+    """Minuscules, sans accents, blancs ramenés à une espace : un PDF coupe parfois un montant
+    en fin de ligne (« 84\\n000,00 € »)."""
     texte = unicodedata.normalize("NFKD", texte.lower())
-    return "".join(c for c in texte if not unicodedata.combining(c))
+    return " ".join("".join(c for c in texte if not unicodedata.combining(c)).split())

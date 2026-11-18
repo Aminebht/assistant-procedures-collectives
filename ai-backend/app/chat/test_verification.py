@@ -32,6 +32,11 @@ def test_years_small_numbers_percentages_and_footnotes_are_not_checked():
     assert indice("En 2021, 3 magasins ont fermé [1].", [COMPTES]) is None
 
 
+def test_an_amount_split_across_two_lines_of_the_pdf_is_still_found():
+    avenant = "le loyer annuel est ramené de 98 400,00 € à 84\n000,00 €, soit 21 000,00 € HT"
+    assert indice("Nouveau loyer : 84 000 €.", [avenant]) == 1.0
+
+
 def test_amounts_keep_their_value():
     [montant] = chiffres_verifiables("1 446 salariés")
     assert montant.valeur == Decimal(1446)
