@@ -66,6 +66,7 @@ Pas de streaming : le front crée la conversation, envoie la question, puis inte
 
 | Méthode | Chemin | Corps | Réponse |
 |---|---|---|---|
+| GET | `/chats?dossier_id=` | | `ChatResume[]`, les plus récentes d'abord (50 au plus) ; sans `dossier_id`, les conversations de portefeuille ; `404` dossier |
 | PUT | `/chats` | `{ dossier_id? }` | `201 { id, dossier_id, created_at }` ; `400` si `dossier_id` n'est pas un uuid ; `404` dossier |
 | POST | `/chats/:id/messages` | `{ content }` | `201 { user_message, assistant_message }` ; `404` conversation |
 | GET | `/chats/:id/messages` | | `Message[]`, question avant réponse ; `404` conversation |
@@ -76,6 +77,10 @@ l'assistant retrouve lui-même le ou les dossiers concernés, et la réponse `do
 Une conversation appartient à l'utilisateur qui l'a créée : un collègue de la même étude reçoit
 `404`. `content` : 1 à 4 000 caractères (espaces de bord retirés). Chaque question est envoyée
 seule à l'IA, sans les messages précédents.
+
+`ChatResume` : `{ id, dossier_id, created_at, titre, derniere_activite }` ; `titre` est la
+première question. L'historique ne liste que les conversations de l'utilisateur où une question
+a été posée.
 
 `Message` : `{ id, role, content, status, confidence, sources, created_at }`.
 - `role` : `user` ou `assistant` ;

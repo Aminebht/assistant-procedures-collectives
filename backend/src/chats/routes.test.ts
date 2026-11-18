@@ -91,6 +91,33 @@ describe('flux du chatbot', () => {
     expect(answer).toHaveBeenCalledWith({ question: 'Quel prix pour Intersport ?', etude_id: ETUDE_A, dossier_id: null });
   });
 
+  it('liste les conversations d’un dossier pour l’utilisateur seul, dans son étude', async () => {
+    const { db, queries } = fakeDb((sql) => {
+      if (sql.startsWith('select 1 from dossiers')) return [{}];
+      if (sql.includes('from chats c')) return [{ id: CHAT, dossier_id: DOSSIER, titre: 'Quel est le passif ?' }];
+      return [];
+    });
+    const app = createApp({ db, ai: fakeAi(async () => ({ answer: '', confidence: null, sources: [] })), logger: silentLogger, jwtSecret: JWT_SECRET, corpusDir: '/tmp', aiTimeoutMs: 240_000 });
+    const res = await request(app).get(`/api/v1/chats?dossier_id=${DOSSIER}`).set('authorization', bearer()).expect(200);
+    expect(res.body).toEqual([{ id: CHAT, dossier_id: DOSSIER, titre: 'Quel est le passif ?' }]);
+    const liste = queries.find((q) => q.sql.includes('from chats c'));
+    expect(liste?.params).toEqual([ETUDE_A, USER_A, DOSSIER, 50]);
+  });
+
+  it('liste les conversations de portefeuille sans dossier_id', async () => {
+    const { db, queries } = fakeDb(() => []);
+    const app = createApp({ db, ai: fakeAi(async () => ({ answer: '', confidence: null, sources: [] })), logger: silentLogger, jwtSecret: JWT_SECRET, corpusDir: '/tmp', aiTimeoutMs: 240_000 });
+    await request(app).get('/api/v1/chats').set('authorization', bearer()).expect(200);
+    expect(queries.some((q) => q.sql.startsWith('select 1 from dossiers'))).toBe(false);
+    expect(queries.find((q) => q.sql.includes('from chats c'))?.params).toEqual([ETUDE_A, USER_A, null, 50]);
+  });
+
+  it('répond 404 pour l’historique d’un dossier d’une autre étude', async () => {
+    const { db } = fakeDb(() => []);
+    const app = createApp({ db, ai: fakeAi(async () => ({ answer: '', confidence: null, sources: [] })), logger: silentLogger, jwtSecret: JWT_SECRET, corpusDir: '/tmp', aiTimeoutMs: 240_000 });
+    await request(app).get(`/api/v1/chats?dossier_id=${DOSSIER}`).set('authorization', bearer()).expect(404);
+  });
+
   it('répond 201 tout de suite puis enregistre la réponse de l’IA', async () => {
     const answer = jest.fn<ReturnType<AiClient['answer']>, Parameters<AiClient['answer']>>(async () => ({
       answer: 'Réponse',

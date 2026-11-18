@@ -18,6 +18,11 @@ const STALE_MARGIN_MS = 60_000;
 // Sans dossier (absent ou null) : la conversation porte sur tout le portefeuille de l'étude.
 const createChatBody = z.object({ dossier_id: z.string().uuid().nullish() });
 const postMessageBody = z.object({ content: z.string().trim().min(1).max(4000) });
+// Sans dossier_id : les conversations de portefeuille (posées depuis l'accueil).
+const listChatsQuery = z.object({ dossier_id: z.string().uuid().optional() });
+
+/** Au plus autant de conversations dans l'historique : les plus récentes d'abord. */
+const HISTORY_LIMIT = 50;
 
 const MESSAGE_COLUMNS = 'id, role, content, status, confidence, sources, created_at';
 
@@ -68,6 +73,30 @@ export function chatsRouter(db: Db, ai: AiClient, logger: Logger, aiTimeoutMs = 
       }
     }
   }
+
+  router.get(
+    '/chats',
+    asyncHandler(async (req, res) => {
+      const { etude_id, sub } = sessionOf(req);
+      const { dossier_id } = listChatsQuery.parse(req.query);
+      if (dossier_id) await assertDossierInEtude(db, dossier_id, etude_id);
+      // Titre : la première question ; seules les conversations où une question a été posée.
+      const rows = await db.query(
+        `select c.id, c.dossier_id, c.created_at,
+                (select m.content from messages m
+                 where m.chat_id = c.id and m.role = 'user' order by m.created_at limit 1) as titre,
+                (select max(m.created_at) from messages m where m.chat_id = c.id) as derniere_activite
+         from chats c
+         where c.etude_id = $1 and c.user_id = $2
+           and c.dossier_id is not distinct from $3
+           and exists (select 1 from messages m where m.chat_id = c.id and m.role = 'user')
+         order by derniere_activite desc
+         limit $4`,
+        [etude_id, sub, dossier_id ?? null, HISTORY_LIMIT],
+      );
+      res.json(rows);
+    }),
+  );
 
   router.put(
     '/chats',
