@@ -437,7 +437,9 @@ Mesures (`openai/gpt-oss-20b`) :
   abstentions sans LLM (C15b, P4) échouaient alors, puisque l'analyse passe désormais avant.
   Correction : une analyse en panne est ignorée, la réponse continue sans outil. Vérifié avec
   le quota épuisé : C15b et P4 reviennent à 1,00.
-- **À rejouer** quand le quota du 20b se reconstitue : P1 à P3, B6 et B7.
+- **Rejoués** une fois le quota du 20b reconstitué : pièges P1 à P4 (`eval/pieges.yaml`) et B6,
+  B7 tous à **1,00** (justesse, abstention, sources, cloisonnement). L'analyse de la portée ne
+  dégrade ni les abstentions ni les questions hors dossier.
 
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
