@@ -423,8 +423,15 @@ PORTEFEUILLE: dict[str, dict] = {}
 def _outil_portefeuille(
     nom: str, description: str, filtres: dict, run: Callable[..., list[Hit]]
 ) -> None:
-    schema = {"type": "object", "properties": filtres}
     requis = [k for k, v in filtres.items() if v.pop("requis", False)]
+    # Un filtre facultatif accepte null : gpt-oss les remplit souvent de null, et Groq refuse
+    # tout l'appel (400) si le schéma ne l'autorise pas. Le code traite null comme « sans filtre ».
+    for cle, regle in filtres.items():
+        if cle not in requis:
+            regle["type"] = [regle["type"], "null"]
+            if "enum" in regle:
+                regle["enum"] = [*regle["enum"], None]
+    schema = {"type": "object", "properties": filtres}
     if requis:
         schema["required"] = requis
     PORTEFEUILLE[nom] = schema

@@ -361,3 +361,8 @@ def test_portfolio_filters_are_checked_against_the_schema():
         "Erreur"
     )
     assert service.filtres("pieces_manquantes", {}).startswith("Erreur : paramètre requis")
+    # null pour un filtre facultatif : sans filtre, et le schéma l'autorise (sinon Groq refuse).
+    assert service.filtres("creances_du_portefeuille", {"creancier": None, "nature": None}) == {}
+    schema = service.metier.PORTEFEUILLE["creances_du_portefeuille"]["properties"]
+    assert schema["creancier"]["type"] == ["string", "null"]
+    assert None in schema["nature"]["enum"]

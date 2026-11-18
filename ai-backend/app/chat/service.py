@@ -199,11 +199,14 @@ def filtres(nom: str, arguments: dict) -> dict | str:
         valeur = arguments.get(cle)
         if valeur in (None, ""):
             continue
+        types = regle.get("type")
+        types = types if isinstance(types, list) else [types]
         if "enum" in regle:
-            if valeur not in regle["enum"]:
-                return f"Erreur : « {cle} » doit valoir l'une de : {', '.join(regle['enum'])}."
+            valeurs = [v for v in regle["enum"] if v is not None]
+            if valeur not in valeurs:
+                return f"Erreur : « {cle} » doit valoir l'une de : {', '.join(valeurs)}."
             retenus[cle] = valeur
-        elif regle.get("type") == "number":
+        elif "number" in types:
             if not isinstance(valeur, int | float) or isinstance(valeur, bool):
                 return f"Erreur : « {cle} » doit être un nombre."
             retenus[cle] = Decimal(str(valeur))
