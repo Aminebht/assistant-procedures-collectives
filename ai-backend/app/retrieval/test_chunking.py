@@ -1,6 +1,6 @@
 import pymupdf
 
-from app.retrieval.chunking import chunk_text, page_text
+from app.retrieval.chunking import Tableau, chunk_blocs, chunk_text, page_blocs, page_text
 from app.retrieval.lexical import sparse_vector, tokenize
 
 
@@ -78,3 +78,51 @@ def test_page_text_drops_the_tilted_watermark_and_the_banner_but_keeps_the_foote
     # Le titre reste avec sa ligne ; un grand écart ouvre un nouveau paragraphe.
     assert "3. Les offres reçues\nSportéa" in texte
     assert "salariés\n\nAvis favorable." in texte
+
+
+OFFRES = Tableau(
+    "Candidat | Prix | Emplois repris",
+    (
+        "Intersport France | 35 M€ | 1 446 salariés",
+        "Frasers Group | 10 M€ | non détaillé",
+        "Sportéa Reprise SAS | 1 650 000 € | 64 salariés",
+        "Outdoor Dauphiné Partenaires SAS | 780 000 € | 18 salariés",
+    ),
+)
+
+
+def test_a_table_that_fits_stays_whole_with_the_text_before_it():
+    chunks = chunk_blocs(["3. Les offres reçues", OFFRES], max_chars=700)
+    assert chunks == [f"3. Les offres reçues\n{OFFRES.texte()}"]
+
+
+def test_a_long_table_is_cut_between_rows_under_its_header():
+    chunks = chunk_blocs([OFFRES], max_chars=110)
+    assert len(chunks) > 1
+    assert all(c.startswith("Candidat | Prix | Emplois repris\n") for c in chunks)
+    lignes = [ligne for c in chunks for ligne in c.splitlines()[1:]]
+    assert lignes == list(OFFRES.lignes)
+
+
+def test_a_bordered_table_is_read_cell_by_cell(tmp_path):
+    chemin = tmp_path / "rapport.pdf"
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_htmlbox(
+            pymupdf.Rect(50, 60, 550, 800),
+            "<p>3. Les offres reçues</p>"
+            "<table><tr><th>Candidat</th><th>Prix</th></tr>"
+            "<tr><td>Outdoor Dauphiné<br>Partenaires SAS</td><td>780 000 euros</td></tr></table>"
+            "<p>Avis favorable.</p>",
+            css="table { border-collapse: collapse; } th, td { border: 0.5pt solid #555; }",
+        )
+        doc.save(chemin)
+    with pymupdf.open(chemin) as doc:
+        blocs = page_blocs(doc[0])
+
+    tableaux = [b for b in blocs if isinstance(b, Tableau)]
+    assert tableaux == [
+        Tableau("Candidat | Prix", ("Outdoor Dauphiné Partenaires SAS | 780 000 euros",))
+    ]
+    # Ordre de lecture : le texte d'avant, le tableau, le texte d'après.
+    assert [type(b) for b in blocs] == [str, Tableau, str]
