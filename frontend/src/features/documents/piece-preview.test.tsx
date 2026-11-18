@@ -29,7 +29,7 @@ describe("PieceViewer", () => {
   it("ouvre la pièce par l'API, à sa première page citée", async () => {
     render(<PieceViewer piece={PIECE} onClose={() => {}} />);
     const visionneuse = await screen.findByTitle(`${PIECE.nomFichier}, page 2`);
-    expect(visionneuse).toHaveAttribute("src", "blob:piece#page=2");
+    expect(visionneuse).toHaveAttribute("src", "blob:piece#page=2&navpanes=0&view=FitH");
     expect(urls).toEqual([`/api/v1/documents/${PIECE.documentId}/file`]);
   });
 
@@ -39,7 +39,7 @@ describe("PieceViewer", () => {
     await screen.findByTitle(`${PIECE.nomFichier}, page 2`);
 
     fireEvent.click(screen.getByRole("button", { name: "p. 3" }));
-    expect(await screen.findByTitle(`${PIECE.nomFichier}, page 3`)).toHaveAttribute("src", "blob:piece#page=3");
+    expect(await screen.findByTitle(`${PIECE.nomFichier}, page 3`)).toHaveAttribute("src", "blob:piece#page=3&navpanes=0&view=FitH");
 
     fireEvent.click(screen.getByRole("button", { name: "Fermer l'aperçu" }));
     expect(onClose).toHaveBeenCalled();

@@ -21,6 +21,14 @@ export interface PieceAOuvrir {
 export const MARKDOWN =
   "text-sm leading-relaxed [&_h1]:mb-3 [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:mb-2 [&_h2]:mt-4 [&_h2]:font-semibold [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-2 [&_table]:my-2 [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:px-2 [&_th]:py-1 [&_ul]:list-disc";
 
+/**
+ * Réglages de la visionneuse PDF du navigateur, passés dans l'ancre : la page citée, sans la
+ * colonne des miniatures (navpanes=0), page ajustée à la largeur du panneau (view=FitH).
+ */
+function parametresVisionneuse(page: number): string {
+  return `page=${page}&navpanes=0&view=FitH`;
+}
+
 function cheminDe(piece: PieceAOuvrir): string {
   return piece.genere ? `/generated-documents/${piece.documentId}/file` : `/documents/${piece.documentId}/file`;
 }
@@ -84,7 +92,7 @@ function PdfViewer({ piece, onClose }: { piece: PieceAOuvrir; onClose: () => voi
           <iframe
             key={page}
             title={`${piece.nomFichier}, page ${page}`}
-            src={`${url}#page=${page}`}
+            src={`${url}#${parametresVisionneuse(page)}`}
             className="h-full w-full"
           />
         ) : (

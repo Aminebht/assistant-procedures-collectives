@@ -36,7 +36,7 @@ describe("DocumentsCard", () => {
   it("ouvre une pièce en aperçu d'un clic sur son nom", async () => {
     render(<DocumentsCard folders={[]} documents={[PIECE]} generated={[GENERE]} />);
     fireEvent.click(screen.getByRole("button", { name: `Aperçu de ${PIECE.nom_fichier}` }));
-    expect(await screen.findByTitle(`${PIECE.nom_fichier}, page 1`)).toHaveAttribute("src", "blob:piece#page=1");
+    expect(await screen.findByTitle(`${PIECE.nom_fichier}, page 1`)).toHaveAttribute("src", "blob:piece#page=1&navpanes=0&view=FitH");
     expect(urls).toEqual([`/api/v1/documents/${PIECE.id}/file`]);
   });
 
