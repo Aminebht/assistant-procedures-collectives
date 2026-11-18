@@ -17,3 +17,6 @@ def test_an_id_that_is_not_a_uuid_finds_nothing_without_querying(no_database):
     assert data.get_dossier(etude, "Camaïeu") is None
     assert data.list_creances(etude, "1; drop table creances") == []
     assert data.read_page(etude, "bail-lot-3.pdf", 1) is None
+    assert data.list_baux(etude, "lot 3") == []
+    assert data.list_prets("étude A", etude) == []
+    assert data.count_structured(etude, ["Camaïeu"]) == {"baux": 0, "prets": 0, "creances": 0}

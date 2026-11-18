@@ -1,5 +1,5 @@
-"""Accès aux données de la plateforme (dossiers, créances, pages des pièces), toujours cloisonné
-à une étude.
+"""Accès aux données de la plateforme (dossiers, créances, baux, prêts, pages des pièces),
+toujours cloisonné à une étude.
 
 Les identifiants viennent de l'appelant : un identifiant qui n'est pas un UUID ne trouve rien
 (None ou liste vide), au lieu de faire échouer la requête Postgres.
@@ -35,6 +35,37 @@ class Creance(BaseModel):
     montant_declare: Decimal
     date_declaration: date
     document_id: str | None
+    nom_fichier: str | None = None
+
+
+class Bail(BaseModel):
+    lot: str
+    adresse: str
+    bailleur: str
+    preneur: str
+    sous_locataire: str | None
+    loyer_initial: Decimal
+    # Loyer en vigueur : celui du dernier avenant entré en vigueur, sinon celui du bail.
+    loyer_actuel: Decimal
+    date_effet: date
+    document_id: str | None
+    nom_fichier: str | None
+    avenant_date_effet: date | None
+    avenant_document_id: str | None
+    avenant_nom_fichier: str | None
+
+
+class Pret(BaseModel):
+    banque: str
+    montant_initial: Decimal
+    taux_annuel: Decimal
+    duree_mois: int
+    date_debut: date
+    date_fin: date
+    echeance: Decimal
+    periodicite: str
+    document_id: str | None
+    nom_fichier: str | None
 
 
 _DOSSIER = """select id::text, nom, debiteur, siren, procedure::text, tribunal, date_ouverture,
@@ -76,13 +107,80 @@ def list_creances(etude_id: str, dossier_id: str) -> list[Creance]:
     with connect() as conn:
         rows = conn.execute(
             """select c.creancier, c.nature, c.montant_declare, c.date_declaration,
-                      c.document_id::text
+                      c.document_id::text, doc.nom_fichier
                from creances c join dossiers d on d.id = c.dossier_id
+               left join documents doc on doc.id = c.document_id
                where d.etude_id = %s and c.dossier_id = %s
                order by c.date_declaration, c.creancier""",
             (etude_id, dossier_id),
         ).fetchall()
     return [Creance(**row) for row in rows]
+
+
+def list_baux(etude_id: str, dossier_id: str, au: date | None = None) -> list[Bail]:
+    """Baux du dossier, avec le loyer en vigueur à la date `au` (aujourd'hui par défaut) : le
+    dernier avenant dont la date d'effet est passée remplace le loyer du bail."""
+    if not (is_uuid(etude_id) and is_uuid(dossier_id)):
+        return []
+    with connect() as conn:
+        rows = conn.execute(
+            """select b.lot, b.adresse, b.bailleur, b.preneur, b.sous_locataire,
+                      b.loyer_annuel_ht as loyer_initial,
+                      coalesce(av.nouveau_loyer_annuel_ht, b.loyer_annuel_ht) as loyer_actuel,
+                      b.date_effet, b.document_id::text, doc.nom_fichier,
+                      av.date_effet as avenant_date_effet,
+                      av.document_id::text as avenant_document_id,
+                      avdoc.nom_fichier as avenant_nom_fichier
+               from baux b
+               join dossiers d on d.id = b.dossier_id
+               left join documents doc on doc.id = b.document_id
+               left join lateral (
+                 select a.* from avenants_bail a
+                 where a.bail_id = b.id and a.date_effet <= coalesce(%s, current_date)
+                 order by a.date_effet desc limit 1
+               ) av on true
+               left join documents avdoc on avdoc.id = av.document_id
+               where d.etude_id = %s and b.dossier_id = %s
+               order by length(b.lot), b.lot""",
+            (au, etude_id, dossier_id),
+        ).fetchall()
+    return [Bail(**row) for row in rows]
+
+
+def list_prets(etude_id: str, dossier_id: str) -> list[Pret]:
+    if not (is_uuid(etude_id) and is_uuid(dossier_id)):
+        return []
+    with connect() as conn:
+        rows = conn.execute(
+            """select p.banque, p.montant_initial, p.taux_annuel, p.duree_mois, p.date_debut,
+                      p.date_fin, p.echeance, p.periodicite, p.document_id::text, doc.nom_fichier
+               from prets p join dossiers d on d.id = p.dossier_id
+               left join documents doc on doc.id = p.document_id
+               where d.etude_id = %s and p.dossier_id = %s
+               order by p.date_debut, p.banque""",
+            (etude_id, dossier_id),
+        ).fetchall()
+    return [Pret(**row) for row in rows]
+
+
+def count_structured(etude_id: str, dossier_ids: list[str]) -> dict[str, int]:
+    """Nombre de lignes de chaque table structurée pour ces dossiers de l'étude : un outil sans
+    données pour les dossiers consultés n'est pas proposé au LLM."""
+    ids = [d for d in dossier_ids if is_uuid(d)]
+    if not (is_uuid(etude_id) and ids):
+        return {"baux": 0, "prets": 0, "creances": 0}
+    with connect() as conn:
+        row = conn.execute(
+            """select
+                 (select count(*) from baux b join dossiers d on d.id = b.dossier_id
+                  where d.etude_id = %(e)s and b.dossier_id = any(%(ids)s::uuid[])) as baux,
+                 (select count(*) from prets p join dossiers d on d.id = p.dossier_id
+                  where d.etude_id = %(e)s and p.dossier_id = any(%(ids)s::uuid[])) as prets,
+                 (select count(*) from creances c join dossiers d on d.id = c.dossier_id
+                  where d.etude_id = %(e)s and c.dossier_id = any(%(ids)s::uuid[])) as creances""",
+            {"e": etude_id, "ids": ids},
+        ).fetchone()
+    return dict(row)
 
 
 def read_page(etude_id: str, document_id: str, page: int) -> str | None:
