@@ -463,6 +463,40 @@ questions, une passe.
   A2b (0, page scannée, l'assistant s'abstient), A4 (0,67, liste au-delà des 8 passages, sans
   table), C14 (0,50, juste mais incomplète, variable d'une passe à l'autre).
 
+## 18/11 — Rappel de la recherche : le LLM a-t-il reçu le fait ?
+
+L'éval note la réponse, pas la recherche : un fait absent de la réponse peut n'avoir jamais été
+donné au LLM, ou lui avoir été donné sans qu'il s'en serve. Les deux ne se corrigent pas au même
+endroit (découpage, passages voisins d'un côté ; consigne ou vérificateur de l'autre). `make rappel` le mesure sans LLM ni quota Groq : chaque élément attendu est cherché
+dans les passages envoyés au LLM, par le code même de la réponse (`rechercher`, sorti de
+`answer_question` sans changer son comportement), puis, s'il n'y est pas, dans l'index : passage
+voisin, plus bas dans la recherche (avec son rang), autre dossier, coupé entre deux passages, ou
+absent. Les passages seulement : les outils et la fiche passent par l'analyse du LLM.
+
+Sur `preparation.yaml`, croisé avec les réponses de la mesure finale :
+
+| | Dans la réponse | Pas dans la réponse |
+|---|---|---|
+| Envoyé au LLM (47 sur 58, 81 %) | 44 | **3 : reçus, pas utilisés** |
+| Non envoyé | 8 (A3 et B9, par les outils) | **3 : jamais reçus** |
+
+- **Jamais reçus** : le court terme de A1 (220,3 M€) et les 41 salariés de C14 sont dans le
+  passage **voisin** d'un passage envoyé, aux rangs 10 et 11 ; A2b est sur une page scannée.
+- **Reçus, pas utilisés** : la ligne Outdoor Dauphiné de A4 (envoyée au rang 4) et les 64
+  salariés de C14. Ma première lecture d'A4 (« la ligne n'a pas été retrouvée ») était fausse :
+  elle a été retrouvée, mais c'est une ligne de tableau orpheline, sans en-tête ni titre, que le
+  LLM n'a pas prise pour une offre.
+- **Les listes** (A3 : 7 loyers sur 9 hors des 8 passages, aux rangs 15 à 29) sont couvertes par
+  les outils SQL.
+
+Ce qui en découle pour la suite :
+
+- **D'abord, découper selon la structure des pièces** : chaque passage porte le titre de sa pièce
+  et de sa section, et un tableau reste entier avec son en-tête. Une ligne comme celle d'Outdoor
+  Dauphiné serait alors mieux classée, et lue comme une offre.
+- **Ensuite, joindre les passages voisins** : le court terme de A1 et les 41 salariés de C14 sont
+  juste après un passage envoyé.
+
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
 L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels
