@@ -1,4 +1,5 @@
 from datetime import date
+from decimal import Decimal
 
 from app.chat import service
 from app.chat.prompt import build_prompt
@@ -277,3 +278,86 @@ def test_an_answer_from_the_sheet_has_no_piece_as_source(monkeypatch):
     assert "Fiche des dossiers consultés" in llm.prompt
     assert reponse.sources == []
     assert reponse.confidence is None
+
+
+class PortefeuilleLLM:
+    """Analyseur qui choisit des outils donnés ; rédacteur qui note l'invite."""
+
+    name = "portefeuille"
+
+    def __init__(self, choix):
+        self.choix = choix
+        self.menu: list[str] = []
+        self.prompt = ""
+
+    def choose_tools(self, system, prompt, tools):
+        self.menu = [t["name"] for t in tools]
+        return self.choix
+
+    def complete(self, system, prompt):
+        self.prompt = prompt
+        return "URSSAF : 742 118,60 € (Extrait 1)."
+
+
+def portfolio_tool(monkeypatch, nom, extraits):
+    outil = service.TOOLS[nom]
+    faux = Tool(outil.name, outil.description, outil.parameters, lambda e, **f: extraits)
+    monkeypatch.setitem(service.TOOLS, nom, faux)
+
+
+URSSAF = Hit(
+    1.0, "u3", "urssaf.pdf", "donnees_structurees", 1, "URSSAF 742 118,60 €", dossier_id="g"
+)
+
+
+def test_a_portfolio_tool_answers_even_when_no_dossier_passes_the_floor(monkeypatch):
+    calls = fake_routing(monkeypatch, scores={"c": 0.30, "g": 0.25})
+    portfolio_tool(monkeypatch, "creances_du_portefeuille", [URSSAF])
+    llm = PortefeuilleLLM([("creances_du_portefeuille", {"creancier": "URSSAF"})])
+    reponse = answer_question(
+        AnswerRequest(question="Créances URSSAF de mes dossiers ?", etude_id="a"), llm, None
+    )
+    assert "creances_du_portefeuille" in llm.menu
+    assert calls["search"] == []  # pas de passages de quelques dossiers
+    assert "[Extrait 1 — dossier Go Sport — données structurées" in llm.prompt
+    assert [s.document_id for s in reponse.sources] == ["u3"]
+
+
+def test_without_portfolio_tool_and_without_dossier_the_answer_is_the_fixed_abstention(monkeypatch):
+    fake_routing(monkeypatch, scores={"c": 0.30, "g": 0.25})
+    llm = PortefeuilleLLM([])
+    reponse = answer_question(AnswerRequest(question="Passif de Pimkie ?", etude_id="a"), llm, None)
+    assert reponse.answer == ABSTENTION_PORTEFEUILLE
+    assert llm.prompt == ""  # le rédacteur n'est pas appelé
+
+
+def test_an_empty_portfolio_tool_falls_back_to_the_retained_dossiers(monkeypatch):
+    calls = fake_routing(monkeypatch, scores={"g": 0.6, "c": 0.3})
+    portfolio_tool(monkeypatch, "creances_du_portefeuille", [])
+    llm = PortefeuilleLLM([("creances_du_portefeuille", {"creancier": "inconnu"})])
+    answer_question(AnswerRequest(question="Créances de X ?", etude_id="a"), llm, None)
+    assert calls["search"] == [("g", 8)]  # repli : les passages du dossier retenu
+
+
+def test_a_question_asked_in_a_dossier_is_never_offered_portfolio_tools(monkeypatch):
+    fake_routing(monkeypatch, scores={})
+    monkeypatch.setattr(
+        service, "count_structured", lambda e, d: {"baux": 6, "prets": 0, "creances": 0}
+    )
+    llm = PortefeuilleLLM([])
+    answer_question(AnswerRequest(question="Baux ?", etude_id="a", dossier_id="c"), llm, None)
+    assert llm.menu == ["lister_baux"]
+
+
+def test_portfolio_filters_are_checked_against_the_schema():
+    assert service.filtres(
+        "creances_du_portefeuille", {"nature": "privilegiee", "montant_min": 1000}
+    ) == {
+        "nature": "privilegiee",
+        "montant_min": Decimal("1000"),
+    }
+    assert service.filtres("creances_du_portefeuille", {"nature": "inventee"}).startswith("Erreur")
+    assert service.filtres("creances_du_portefeuille", {"montant_min": "beaucoup"}).startswith(
+        "Erreur"
+    )
+    assert service.filtres("pieces_manquantes", {}).startswith("Erreur : paramètre requis")

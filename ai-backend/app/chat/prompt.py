@@ -41,14 +41,24 @@ Des extraits de pièces seront fournis ensuite, mais ils sont partiels : ils peu
 bail, un avenant, un prêt ou une créance. Les outils donnent les données complètes d'un dossier,
 calculées depuis les pièces (totaux compris). Appelle les outils nécessaires quand la question
 porte sur une liste, un tableau, un total ou une comparaison de baux, loyers, prêts ou créances.
+Les outils creances_du_portefeuille, dossiers_du_portefeuille, declarations_hors_delai et
+pieces_manquantes portent sur TOUS les dossiers de l'étude : choisis-les quand la question porte
+sur l'ensemble du portefeuille (tous mes dossiers, chaque dossier, par dossier, quels dossiers,
+un contrôle à faire partout), jamais pour une question sur une société précise.
 N'appelle aucun outil pour une question sur un fait isolé (une date, un prix de cession, une
 clause), sur un seul élément (la créance d'un créancier, un prêt, le loyer d'un lot : sa pièce
 y répond, avec ses nuances) ou sur un sujet que les outils ne couvrent pas. Si aucun outil
 n'est utile, réponds seulement « aucun »."""
 
 
-def question_outils(question: str, dossiers: list[str]) -> str:
-    return f"Question : {question}\nDossiers consultés : {', '.join(dossiers)}"
+def question_outils(question: str, dossiers: list[str], *, portefeuille: bool = False) -> str:
+    consultes = ", ".join(dossiers) or "aucun"
+    if portefeuille:
+        return (
+            f"Question : {question}\nPosée depuis l'accueil, sans dossier : elle peut porter sur "
+            f"tout le portefeuille.\nDossiers retenus par la recherche : {consultes}"
+        )
+    return f"Question : {question}\nDossiers consultés : {consultes}"
 
 
 PROCEDURES = {

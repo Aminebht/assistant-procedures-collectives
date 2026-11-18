@@ -17,6 +17,7 @@ n'a pas non plus de sources.
 """
 
 import logging
+from decimal import Decimal
 
 from app.chat import citations, routage, verification
 from app.chat.prompt import (
@@ -62,6 +63,9 @@ def answer_question(
     fiches = {d.id: d for d in dossiers}
     query = query_vector(request.question, embedder)
 
+    # Portée « portefeuille » possible seulement sans dossier ouvert ni nommé : une question
+    # posée dans un dossier garde le pipeline du dossier.
+    portefeuille = False
     if request.dossier_id:
         retenus = [request.dossier_id]
         if request.dossier_id not in noms and (
@@ -73,6 +77,7 @@ def answer_question(
     elif nommes := routage.dossiers_nommes(request.question, dossiers):
         retenus, partager = nommes, True
     else:
+        portefeuille = True
         scores = best_score_by_dossier(
             query,
             etude_id=request.etude_id,
@@ -82,33 +87,63 @@ def answer_question(
         retenus = routage.choisir(
             scores, routage.seuils(query.using, settings), settings.routage_plafond
         )
-        if not retenus:
-            return AnswerResponse(answer=ABSTENTION_PORTEFEUILLE, confidence=None, sources=[])
         # Sans seuils étalonnés, garder plusieurs dossiers ne signale pas une vraie égalité :
         # une seule recherche sur l'ensemble, plutôt qu'un budget partagé à l'aveugle.
         partager = routage.est_etalonne(query.using)
 
     dossiers_cherches = retenus[: settings.routage_plafond]
-    hits = passages(query, request.etude_id, dossiers_cherches, settings.top_k, partager=partager)
-    # Preuve mot à mot, sans LLM : les mots de la question absents des dossiers consultés
-    # (« pimkie »). Le LLM juge seulement s'ils désignent une société absente.
-    perimetre = dossiers_cherches[0] if len(dossiers_cherches) == 1 else dossiers_cherches
+    avec_outils = settings.llm_tools and isinstance(provider, ToolCallingProvider)
+    if not dossiers_cherches and not (portefeuille and avec_outils):
+        return AnswerResponse(answer=ABSTENTION_PORTEFEUILLE, confidence=None, sources=[])
+    hits = (
+        passages(query, request.etude_id, dossiers_cherches, settings.top_k, partager=partager)
+        if dossiers_cherches
+        else []
+    )
+    # Preuve mot à mot, sans LLM : les mots de la question absents des pièces (« pimkie ») ;
+    # sur tout le portefeuille quand la question y porte, sinon sur les dossiers consultés.
+    if portefeuille:
+        perimetre: str | list[str] = list(noms)
+    else:
+        perimetre = dossiers_cherches[0] if len(dossiers_cherches) == 1 else dossiers_cherches
     absents = termes_absents(request.question, etude_id=request.etude_id, dossiers=perimetre)
-    # Outils : le LLM choisit d'après la question seule, le code les exécute, leurs résultats
-    # s'ajoutent aux extraits. Le stub et Gemini ne choisissent pas : ni menu ni requête.
-    if settings.llm_tools and isinstance(provider, ToolCallingProvider):
-        outils = menu_outils(request.etude_id, dossiers_cherches, noms)
+
+    # Analyse de la portée, dans un appel court sur la question seule : le LLM choisit les
+    # outils ; un outil de portefeuille choisi fait de la question une question de portefeuille.
+    # Le stub et Gemini ne choisissent pas : ni menu ni requête.
+    extraits_portefeuille: list[Hit] = []
+    if avec_outils:
+        outils = menu_outils(request.etude_id, dossiers_cherches, noms) if dossiers_cherches else []
+        if portefeuille:
+            outils += menu_portefeuille()
         if outils:
             executer = Executeur(request.etude_id, dossiers_cherches, noms, hits, outils)
-            demande = question_outils(request.question, [noms[d] for d in dossiers_cherches])
+            demande = question_outils(
+                request.question, [noms[d] for d in dossiers_cherches], portefeuille=portefeuille
+            )
             for nom, arguments in provider.choose_tools(CONSIGNE_OUTILS, demande, outils):
                 executer(nom, arguments)
             # Noms des outils seulement : ni la question ni les données dans les journaux.
             log.info("outils proposés=%d appelés=%s", len(outils), executer.appels or "-")
-    consultes = [fiches[d] for d in dossiers_cherches if d in fiches]
+            extraits_portefeuille = executer.extraits_portefeuille
+
+    if extraits_portefeuille:
+        # Portée « portefeuille » : les données de tous les dossiers, sans passages de quelques
+        # dossiers qui orienteraient la réponse vers eux.
+        hits = list(extraits_portefeuille)
+        consultes = []
+    elif not dossiers_cherches:
+        # Ni dossier assez proche ni outil de portefeuille qui réponde : abstention fixe.
+        return AnswerResponse(answer=ABSTENTION_PORTEFEUILLE, confidence=None, sources=[])
+    else:
+        # Repli, ou question sur un ou quelques dossiers : le pipeline des dossiers retenus.
+        consultes = [fiches[d] for d in dossiers_cherches if d in fiches]
     prompt = build_prompt(request.question, hits, noms, absents, consultes)
     answer = provider.complete(SYSTEM_PROMPT, prompt)
     cited = citations.citer(answer, hits)
+    if not cited.sources and cited.extraits:
+        # Seules des données de la plateforme sont citées : pas de pièce à montrer ni à vérifier.
+        return AnswerResponse(answer=cited.texte, confidence=None, sources=[])
     if cited.sources:
         # Seules les pièces citées sont des sources ; les renvois [n] remplacent « Extrait n ».
         return AnswerResponse(
@@ -147,6 +182,39 @@ def menu_outils(etude_id: str, dossiers: list[str], noms: dict[str, str]) -> lis
     return menu
 
 
+def menu_portefeuille() -> list[dict]:
+    """Les outils de portefeuille : ils portent sur toute l'étude, sans choix de dossier."""
+    return [
+        {"name": nom, "description": TOOLS[nom].description, "parameters": schema}
+        for nom, schema in metier.PORTEFEUILLE.items()
+    ]
+
+
+def filtres(nom: str, arguments: dict) -> dict | str:
+    """Les filtres d'un outil de portefeuille, vérifiés d'après son schéma ; un message
+    d'erreur (str) si un filtre est invalide ou un filtre requis manque."""
+    schema = metier.PORTEFEUILLE[nom]
+    retenus: dict = {}
+    for cle, regle in schema.get("properties", {}).items():
+        valeur = arguments.get(cle)
+        if valeur in (None, ""):
+            continue
+        if "enum" in regle:
+            if valeur not in regle["enum"]:
+                return f"Erreur : « {cle} » doit valoir l'une de : {', '.join(regle['enum'])}."
+            retenus[cle] = valeur
+        elif regle.get("type") == "number":
+            if not isinstance(valeur, int | float) or isinstance(valeur, bool):
+                return f"Erreur : « {cle} » doit être un nombre."
+            retenus[cle] = Decimal(str(valeur))
+        else:
+            retenus[cle] = str(valeur).strip()[:100]
+    manquants = [cle for cle in schema.get("required", []) if cle not in retenus]
+    if manquants:
+        return f"Erreur : paramètre requis manquant : {', '.join(manquants)}."
+    return retenus
+
+
 class Executeur:
     """Lance les outils que le LLM demande : étude imposée, dossier ramené à son identifiant
     parmi les dossiers consultés, résultats ajoutés aux extraits (`hits`) à la suite. Ne lève
@@ -165,12 +233,15 @@ class Executeur:
         self._noms = noms
         self._hits = hits
         self._proposes = {o["name"] for o in outils}
-        self._deja: dict[tuple[str, str], str] = {}
+        self._deja: dict[tuple, str] = {}
         self.appels: list[str] = []
+        self.extraits_portefeuille: list[Hit] = []
 
     def __call__(self, nom: str, arguments: dict | None) -> str:
         if nom not in self._proposes:
             return f"Erreur : l'outil « {nom} » n'est pas disponible."
+        if nom in metier.PORTEFEUILLE:
+            return self._portefeuille(nom, arguments or {})
         dossier = (arguments or {}).get("dossier")
         if dossier not in self._ids:
             return f"Erreur : dossier inconnu. Dossiers possibles : {', '.join(self._ids)}."
@@ -184,6 +255,26 @@ class Executeur:
         else:
             debut = len(self._hits) + 1
             self._hits.extend(extraits)
+            resultat = format_extraits(extraits, self._noms, debut)
+        self._deja[cle] = resultat
+        return resultat
+
+    def _portefeuille(self, nom: str, arguments: dict) -> str:
+        """Un outil de portefeuille : toute l'étude, filtres vérifiés, étude imposée."""
+        choisis = filtres(nom, arguments)
+        if isinstance(choisis, str):
+            return choisis
+        cle = (nom, tuple(sorted(choisis.items())))
+        if cle in self._deja:
+            return self._deja[cle]
+        self.appels.append(nom)
+        extraits = TOOLS[nom].run(self._etude_id, **choisis)
+        if not extraits:
+            resultat = "Aucune donnée du portefeuille ne correspond."
+        else:
+            debut = len(self._hits) + 1
+            self._hits.extend(extraits)
+            self.extraits_portefeuille.extend(extraits)
             resultat = format_extraits(extraits, self._noms, debut)
         self._deja[cle] = resultat
         return resultat

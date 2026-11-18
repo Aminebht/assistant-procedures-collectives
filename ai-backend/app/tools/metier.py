@@ -335,6 +335,8 @@ def extraits_dossiers_portefeuille(
         dossiers = [d for d in dossiers if d.procedure == procedure]
     if tribunal:
         dossiers = [d for d in dossiers if tribunal.lower() in d.tribunal.lower()]
+    if not dossiers:
+        return [_extrait_plateforme("", "Aucun dossier actif du portefeuille ne correspond.")]
     extraits = []
     for d in dossiers[:PLAFOND_LIGNES]:
         publication = (
