@@ -441,6 +441,28 @@ Mesures (`openai/gpt-oss-20b`) :
   B7 tous à **1,00** (justesse, abstention, sources, cloisonnement). L'analyse de la portée ne
   dégrade ni les abstentions ni les questions hors dossier.
 
+## 18/11 — Mesure finale : éval complète
+
+Le code final (outils métier, fiche du dossier, analyse de la portée), dans les mêmes conditions
+que les deux mesures précédentes : `openai/gpt-oss-20b`, voyage-4-lite, juge exact, 19
+questions, une passe.
+
+| Mesure | Départ | « Après » | Final |
+|---|---|---|---|
+| justesse | 0,57 | 0,75 | **0,90** |
+| sources_precision | 0,59 | 0,94 | 0,94 |
+| sources_rappel | 0,85 | 0,84 | **0,92** |
+| abstention | 0,17 | 1,00 | 1,00 |
+| cloisonnement | 1,00 | 1,00 | 1,00 |
+
+- **Gagné depuis la mesure « après »** : A3 (0,22 → 1,00) et B9 (0 → 1,00), les loyers calculés
+  en SQL avec l'avenant appliqué ; C13 revient à 1,00 au contrôle exact ; le rappel de A1 et
+  de C11 remonte de 0,50 à 1,00.
+- **Aucune question en recul.**
+- **Restent partielles**, pour des raisons déjà connues : A1 (0,86, stable depuis le départ),
+  A2b (0, page scannée, l'assistant s'abstient), A4 (0,67, liste au-delà des 8 passages, sans
+  table), C14 (0,50, juste mais incomplète, variable d'une passe à l'autre).
+
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
 L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels
