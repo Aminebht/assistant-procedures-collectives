@@ -27,9 +27,13 @@ class Seuils:
     ecart: float
 
 
-# Étalonné le 18/11/2026 sur les 19 questions de eval/preparation.yaml posées hors dossier :
-# bonnes réponses ≥ 0,464, questions sans dossier (Orpea vu de l'étude A) 0,343 ; écart entre
-# le 1er et le 2e dossier ≥ 0,104 quand un seul dossier est attendu, ≤ 0,039 sinon.
+# Étalonné le 18/11/2026 sur les questions de eval/preparation.yaml et eval/pieges.yaml posées
+# hors dossier, remesuré après la réindexation (contexte « pièce › section » en tête des passages) :
+# - plancher : bonnes réponses ≥ 0,454 ; question sans dossier (Orpea vu de l'étude A) 0,347.
+#   B8 (0,390) passe dessous à raison : l'information n'existe pas, l'abstention est attendue.
+# - écart entre le 1er et le 2e dossier : ≥ 0,042 quand un seul dossier est attendu (0,104 avant
+#   la réindexation), 0,012 pour B7, le seul exemple où deux dossiers sont attendus. Gardé à 0,07 :
+#   garder un dossier de trop partage les passages, en perdre un coupe la réponse en deux.
 SEUILS = {"dense-voyage-voyage-4-lite": Seuils(plancher=0.40, ecart=0.07)}
 SANS_FILTRE = Seuils(plancher=0.0, ecart=math.inf)
 
