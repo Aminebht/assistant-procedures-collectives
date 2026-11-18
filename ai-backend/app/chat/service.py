@@ -59,6 +59,7 @@ def answer_question(
     settings = get_settings()
     dossiers = list_dossiers(request.etude_id)
     noms = {d.id: d.nom for d in dossiers}
+    fiches = {d.id: d for d in dossiers}
     query = query_vector(request.question, embedder)
 
     if request.dossier_id:
@@ -67,6 +68,7 @@ def answer_question(
             dossier := get_dossier(request.etude_id, request.dossier_id)
         ):
             noms[dossier.id] = dossier.nom  # dossier archivé : absent de list_dossiers
+            fiches[dossier.id] = dossier
         partager = False
     elif nommes := routage.dossiers_nommes(request.question, dossiers):
         retenus, partager = nommes, True
@@ -103,7 +105,8 @@ def answer_question(
                 executer(nom, arguments)
             # Noms des outils seulement : ni la question ni les données dans les journaux.
             log.info("outils proposés=%d appelés=%s", len(outils), executer.appels or "-")
-    prompt = build_prompt(request.question, hits, noms, absents)
+    consultes = [fiches[d] for d in dossiers_cherches if d in fiches]
+    prompt = build_prompt(request.question, hits, noms, absents, consultes)
     answer = provider.complete(SYSTEM_PROMPT, prompt)
     cited = citations.citer(answer, hits)
     if cited.sources:
@@ -113,6 +116,9 @@ def answer_question(
             confidence=verification.indice(cited.texte, [h.text for h in cited.extraits]),
             sources=cited.sources,
         )
+    if citations.cite_fiche(answer):
+        # Réponse tirée de la fiche du dossier (plateforme) : pas de pièce à citer ni à vérifier.
+        return AnswerResponse(answer=answer, confidence=None, sources=[])
     if citations.est_abstention(answer):
         return AnswerResponse(answer=answer, confidence=None, sources=[])
     # Réponse sans citation (consigne mal suivie) : toutes les pièces lues, plutôt qu'aucune.

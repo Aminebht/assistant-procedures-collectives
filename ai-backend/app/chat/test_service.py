@@ -242,3 +242,38 @@ def test_chosen_tools_run_and_their_extracts_reach_the_answer(monkeypatch):
     assert "[Extrait 2 — dossier Camaïeu — données structurées" in llm.prompt
     assert [s.document_id for s in reponse.sources] == ["d3"]
     assert reponse.confidence == 1.0
+
+
+def test_the_prompt_gives_the_sheet_of_the_consulted_dossiers():
+    camaieu = Dossier(
+        id="c", nom="Camaïeu", debiteur="ACIAM (enseigne Camaïeu)", siren=None,
+        procedure="liquidation_judiciaire", tribunal="Tribunal de commerce de Lille Métropole",
+        date_ouverture=date(2022, 8, 1), date_publication_bodacc=date(2022, 8, 10),
+        numero_repertoire="2022-LJ-0412",
+    )  # fmt: skip
+    prompt = build_prompt("Quel tribunal ?", [], {"c": "Camaïeu"}, None, [camaieu])
+    assert "Fiche des dossiers consultés (plateforme, pas une pièce) :" in prompt
+    assert (
+        "- Camaïeu : débiteur ACIAM (enseigne Camaïeu) ; procédure : liquidation judiciaire ; "
+        "Tribunal de commerce de Lille Métropole ; ouverture le 01/08/2022 ; publication au "
+        "BODACC le 10/08/2022 ; répertoire n° 2022-LJ-0412"
+    ) in prompt
+
+
+class FicheLLM:
+    name = "fiche"
+
+    def complete(self, system, prompt):
+        self.prompt = prompt
+        return "Tribunal de commerce de Lille Métropole (fiche du dossier)."
+
+
+def test_an_answer_from_the_sheet_has_no_piece_as_source(monkeypatch):
+    fake_routing(monkeypatch, scores={"c": 0.6})
+    llm = FicheLLM()
+    reponse = answer_question(
+        AnswerRequest(question="Quel tribunal ?", etude_id="a", dossier_id="c"), llm, None
+    )
+    assert "Fiche des dossiers consultés" in llm.prompt
+    assert reponse.sources == []
+    assert reponse.confidence is None

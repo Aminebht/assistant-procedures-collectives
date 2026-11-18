@@ -353,6 +353,22 @@ générés aussi. Une seule visionneuse pour les deux formats : les pièces (PDF
 visionneuse du navigateur, les documents générés (Markdown) mis en forme, titres et tableaux
 compris, plutôt qu'en texte brut.
 
+## 18/11 — La fiche du dossier dans l'invite
+
+La limite « sans contexte sur le dossier » est levée : l'invite donne, pour chaque dossier
+consulté, sa fiche tirée de la plateforme (débiteur, procédure, tribunal, dates d'ouverture et de
+publication au BODACC, répertoire). Une question comme « devant quel tribunal ? » ne dépend plus
+des passages retrouvés.
+
+La fiche n'est pas une pièce : le LLM cite « (fiche du dossier) » pour une information qui en
+vient. Une réponse tirée de la seule fiche n'a ni pièce en source ni indice (rien à vérifier
+contre une pièce), au lieu d'afficher par défaut toutes les pièces lues.
+
+Mesure (`openai/gpt-oss-20b`) : « Devant quel tribunal la procédure de Camaïeu est-elle suivie,
+et de quelle procédure s'agit-il ? », depuis l'accueil, répond juste en citant les pièces (les
+deux BODACC, la requête) plutôt que la fiche, et retrace l'ouverture en redressement puis la
+conversion en liquidation. Contrôles B6, B10, C15 à 1,00.
+
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
 L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels

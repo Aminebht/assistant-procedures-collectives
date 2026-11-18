@@ -33,6 +33,10 @@ _ABSTENTION = re.compile(
 )
 
 
+# « (fiche du dossier) » : une information tirée de la fiche de la plateforme, pas d'une pièce.
+_FICHE = re.compile(r"\(\s*fiche du dossier\s*\)", re.I)
+
+
 @dataclass(frozen=True)
 class Citations:
     texte: str  # la réponse, citations remplacées par des renvois [1], [2]…
@@ -80,6 +84,10 @@ def citer(reponse: str, hits: list[Hit]) -> Citations:
     ]
     extraits = [hits[rang - 1] for rang in sorted(cites)]
     return Citations(texte=texte, sources=sources, extraits=extraits)
+
+
+def cite_fiche(reponse: str) -> bool:
+    return bool(_FICHE.search(reponse))
 
 
 def est_abstention(reponse: str) -> bool:

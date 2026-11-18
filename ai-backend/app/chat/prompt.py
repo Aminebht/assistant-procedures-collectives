@@ -1,6 +1,7 @@
 """Consigne et mise en forme de l'invite de l'assistant."""
 
 from app.retrieval.search import Hit
+from app.tools.data import Dossier
 from app.tools.metier import TYPE as DONNEES_STRUCTUREES
 
 SYSTEM_PROMPT = """Tu es un assistant pour des professionnels des procédures collectives.
@@ -25,6 +26,9 @@ prêts, créances déclarées), calculées depuis les pièces. Un total calculé
 reprends-le plutôt que de refaire l'addition. Cite ces extraits comme les autres. Ces données
 résument les pièces sans les remplacer : si un extrait de pièce donne un autre montant (état
 du passif, avenant, déclaration complémentaire), donne les deux et signale l'écart.
+L'invite donne aussi la fiche des dossiers consultés (débiteur, procédure, tribunal, dates),
+tirée de la plateforme et non d'une pièce : pour une information qui en vient, écris
+(fiche du dossier) à la place d'un extrait.
 Si les extraits ne permettent pas de répondre, réponds : « Je ne trouve pas l'information dans
 les pièces. », sans citer d'extrait."""
 
@@ -46,18 +50,49 @@ def question_outils(question: str, dossiers: list[str]) -> str:
     return f"Question : {question}\nDossiers consultés : {', '.join(dossiers)}"
 
 
+PROCEDURES = {
+    "sauvegarde": "sauvegarde",
+    "sauvegarde_acceleree": "sauvegarde accélérée",
+    "redressement_judiciaire": "redressement judiciaire",
+    "liquidation_judiciaire": "liquidation judiciaire",
+    "plan_de_cession": "plan de cession",
+}
+
+
+def fiche(dossier: Dossier) -> str:
+    """La fiche d'un dossier, d'après la plateforme : ce que l'AJ sait sans ouvrir une pièce."""
+    elements = [
+        f"débiteur {dossier.debiteur}",
+        f"procédure : {PROCEDURES.get(dossier.procedure, dossier.procedure)}",
+        dossier.tribunal,
+        f"ouverture le {dossier.date_ouverture:%d/%m/%Y}",
+    ]
+    if dossier.date_publication_bodacc:
+        elements.append(f"publication au BODACC le {dossier.date_publication_bodacc:%d/%m/%Y}")
+    elements.append(f"répertoire n° {dossier.numero_repertoire}")
+    if dossier.siren:
+        elements.append(f"SIREN {dossier.siren}")
+    return f"- {dossier.nom} : " + " ; ".join(elements)
+
+
 def build_prompt(
     question: str,
     hits: list[Hit],
     noms: dict[str, str] | None = None,
     absents: list[str] | None = None,
+    fiches: list[Dossier] | None = None,
 ) -> str:
-    """L'invite : la question, les dossiers des extraits, les mots de la question absents des
-    pièces, puis les extraits, chacun étiqueté par son dossier quand il est connu (`noms` :
-    identifiant du dossier → nom)."""
+    """L'invite : la question, la fiche des dossiers consultés, les dossiers des extraits, les
+    mots de la question absents des pièces, puis les extraits, chacun étiqueté par son dossier
+    quand il est connu (`noms` : identifiant du dossier → nom)."""
     noms = noms or {}
+    entete = ""
+    if fiches:
+        lignes = "\n".join(fiche(d) for d in fiches)
+        entete += f"Fiche des dossiers consultés (plateforme, pas une pièce) :\n{lignes}\n\n"
     dossiers = list(dict.fromkeys(noms[h.dossier_id] for h in hits if h.dossier_id in noms))
-    entete = f"Dossiers des extraits : {', '.join(dossiers)}\n\n" if dossiers else ""
+    if dossiers:
+        entete += f"Dossiers des extraits : {', '.join(dossiers)}\n\n"
     if absents:
         entete += (
             "Mots de la question absents de toutes les pièces des dossiers consultés : "
