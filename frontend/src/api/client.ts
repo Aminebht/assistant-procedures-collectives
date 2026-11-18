@@ -55,6 +55,15 @@ export async function apiFetch<S extends z.ZodTypeAny>(
   return schema.parse(await response.json());
 }
 
+/**
+ * Adresse locale (blob:) d'un fichier protégé, pour l'afficher dans la page : un simple lien
+ * n'enverrait pas l'en-tête d'authentification. À libérer avec `URL.revokeObjectURL`.
+ */
+export async function fileObjectUrl(path: string): Promise<string> {
+  const blob = await (await send(path)).blob();
+  return URL.createObjectURL(blob);
+}
+
 /** Télécharge un fichier protégé (l'en-tête d'authentification interdit un simple lien). */
 export async function downloadFile(path: string, fileName: string): Promise<void> {
   const blob = await (await send(path)).blob();

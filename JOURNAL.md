@@ -327,3 +327,18 @@ natures vérifiés dans les déclarations. Mesure (`openai/gpt-oss-20b`, juge ex
 Au passage : gpt-oss écrit les intervalles de citations avec un tiret insécable (« Extraits
 9‑13 ») ; la lecture des citations ne les reconnaissait pas et laissait « [5]‑13 » dans le
 texte. Corrigé.
+
+## 18/11 — Aperçu des pièces citées
+
+Un clic sur une source ouvre la pièce dans l'application, à la page citée, avec un bouton par
+page citée et « Télécharger ». C'est le geste quotidien de l'AJ : vérifier sur pièce, en un
+clic, le chiffre que l'assistant avance, sans quitter la conversation. La limite du README
+« pas d'aperçu des pièces » est levée.
+
+Côté back, rien à changer : `GET /documents/:id/file` sert déjà le PDF, seulement si la pièce
+appartient à l'étude (une pièce d'Orpea demandée par l'étude A répond 404). Côté front, le PDF
+est récupéré avec l'en-tête d'authentification puis affiché dans la visionneuse du navigateur ;
+l'adresse locale est libérée à la fermeture.
+
+Vérifié dans le navigateur : « Quel était le loyer du lot 12 avant l'avenant ? », posée depuis
+l'accueil, cite l'avenant ; un clic l'ouvre sur « ramené de 98 400,00 € à 84 000,00 € ».
