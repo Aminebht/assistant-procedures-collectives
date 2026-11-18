@@ -504,24 +504,28 @@ les 47 PDF, les découpe avec le découpeur de l'indexation et compte ce qui cas
 d'information, sans vecteur ni base (8 secondes, aucun appel) : on peut itérer sur le découpage
 autant qu'il faut et ne réindexer qu'une fois.
 
-| Contrôle | Découpage actuel |
-|---|---|
-| Lignes de tableau coupées | 5 sur 164 |
-| Lignes de tableau sans leur en-tête | 15 sur 164 |
-| Coupures dans une phrase ou un mot | 14 sur 112 frontières |
-| Passages sans titre de pièce ni de section | 51 sur 159 |
-| Passages pollués par le filigrane | 87 sur 159 |
-| Mots perdus | 11 |
-| Pages avec une image (texte non lu) | 6 sur 65 |
+| Contrôle | Découpage d'origine | Sans filigrane |
+|---|---|---|
+| Lignes de tableau coupées | 5 sur 164 | 5 |
+| Lignes de tableau sans leur en-tête | 15 sur 164 | 6 |
+| Coupures dans une phrase ou un mot | 14 sur 112 frontières | 12 sur 109 |
+| Passages sans titre de pièce ni de section | 51 sur 159 | 45 sur 156 |
+| Passages pollués par le filigrane | 87 sur 159 | **0** |
+| Mots perdus | 11 | **0** |
+| Pages avec une image (texte non lu) | 6 sur 65 | 6 |
 
-- **Le filigrane** est extrait avec le texte dans 87 passages sur 159, et ses lettres se glissent
-  dans les mots et les nombres (« 1 650test000 € ») : c'est lui qui « coupe » les 5 lignes de
-  tableau et fait perdre les 11 mots.
+- **Le filigrane** était extrait avec le texte dans 87 passages sur 159 : lu par position, le
+  texte en diagonale glissait ses lettres dans les lignes qu'il traverse (« 1 650test000 € ») et
+  faisait perdre 11 mots. Les lignes sont maintenant reconstruites à partir des mots, sans ceux du
+  texte incliné ni du bandeau répété en haut de page. Le bas de page est gardé : il porte la date
+  de publication au BODACC (« annonce publiée le 10/08/2022 »), qui fixe le délai de déclaration.
+  Dans un vrai corpus, ce sont les tampons, les en-têtes et les numéros de page.
 - **Les coupures dans un mot** viennent de la fenêtre glissante des paragraphes de plus de 700
   caractères : « l'état récapitu | -part des charges », dans tous les baux.
-- **Les lignes orphelines** sont la fin des tableaux : totaux, dernières lignes (Outdoor
-  Dauphiné), chronologies.
+- **Les lignes de tableau coupées ou sans en-tête** qui restent sont des chronologies plus longues
+  qu'un passage : seul le premier morceau porte l'en-tête « Date / Événement ».
 - **Les pages avec une image** sont les tableaux d'amortissement scannés (A2b).
+- L'index livré n'est pas encore refait : il le sera une fois, le découpage terminé.
 
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
