@@ -12,6 +12,7 @@ from app.chat.service import (
 from app.llm.stub import StubProvider
 from app.retrieval.search import Hit, QueryVector, scope_filter
 from app.tools.data import Dossier
+from app.tools.registry import Tool
 
 
 def hit(doc: str, page: int, score: float = 0.5, text: str = "texte") -> Hit:
@@ -174,3 +175,70 @@ def test_without_calibrated_thresholds_one_search_covers_the_kept_dossiers(monke
     calls = fake_routing(monkeypatch, scores={"g": 9.0, "c": 3.0}, using="lexical")
     answer_question(AnswerRequest(question="Créance URSSAF ?", etude_id="a"), EchoLLM(), None)
     assert calls["search"] == [(["g", "c"], 8)]
+
+
+def test_the_executor_injects_the_etude_and_checks_the_dossier(monkeypatch):
+    vus = []
+    outil = service.TOOLS["lister_baux"]
+    faux = Tool(outil.name, outil.description, outil.parameters,
+                lambda e, d: vus.append((e, d)) or [hit("bail", 1)])  # fmt: skip
+    monkeypatch.setitem(service.TOOLS, "lister_baux", faux)
+    hits = [hit("p1", 1), hit("p2", 1)]
+    executer = service.Executeur(
+        "etude-a", ["c"], {"c": "Camaïeu"}, hits, [{"name": "lister_baux"}]
+    )
+
+    assert executer("lister_prets", {"dossier": "Camaïeu"}).startswith("Erreur")
+    assert executer("lister_baux", {"dossier": "Orpea"}).startswith("Erreur : dossier inconnu")
+    assert executer("lister_baux", None).startswith("Erreur")
+    resultat = executer("lister_baux", {"dossier": "Camaïeu"})
+    assert resultat.startswith("[Extrait 3 — ")  # à la suite des deux passages
+    assert vus == [("etude-a", "c")]  # étude imposée par le code, dossier ramené à son id
+    assert len(hits) == 3
+    assert executer("lister_baux", {"dossier": "Camaïeu"}) == resultat  # pas de second appel
+    assert vus == [("etude-a", "c")]
+
+
+def test_a_provider_without_tool_calling_never_queries_the_tools(monkeypatch):
+    fake_routing(monkeypatch, scores={"c": 0.6})
+    monkeypatch.setattr(
+        service, "count_structured", lambda *a: (_ for _ in ()).throw(AssertionError)
+    )
+    answer_question(AnswerRequest(question="Baux ?", etude_id="a", dossier_id="c"), EchoLLM(), None)
+
+
+class ToolLLM:
+    name = "outils"
+
+    def __init__(self, choix):
+        self.choix = choix
+        self.prompt = ""
+
+    def choose_tools(self, system, prompt, tools):
+        self.menu = [t["name"] for t in tools]
+        return self.choix
+
+    def complete(self, system, prompt):
+        self.prompt = prompt
+        return "Total 720 300,00 € (Extrait 2)."
+
+
+def test_chosen_tools_run_and_their_extracts_reach_the_answer(monkeypatch):
+    fake_routing(monkeypatch, scores={"c": 0.6})
+    monkeypatch.setattr(
+        service, "count_structured", lambda e, d: {"baux": 6, "prets": 0, "creances": 0}
+    )
+    outil = service.TOOLS["lister_baux"]
+    total = Hit(
+        1.0, "d3", "bail-3.pdf", "donnees_structurees", 1, "Total 720 300,00 €", dossier_id="c"
+    )
+    faux = Tool(outil.name, outil.description, outil.parameters, lambda e, d: [total])
+    monkeypatch.setitem(service.TOOLS, "lister_baux", faux)
+    llm = ToolLLM([("lister_baux", {"dossier": "Camaïeu"})])
+    reponse = answer_question(
+        AnswerRequest(question="Total des loyers ?", etude_id="a", dossier_id="c"), llm, None
+    )
+    assert llm.menu == ["lister_baux"]  # pas d'outil de prêts ni de créances : aucune donnée
+    assert "[Extrait 2 — dossier Camaïeu — données structurées" in llm.prompt
+    assert [s.document_id for s in reponse.sources] == ["d3"]
+    assert reponse.confidence == 1.0

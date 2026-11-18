@@ -59,6 +59,9 @@ class Settings(BaseSettings):
     routage_plancher: float | None = None
     routage_ecart: float | None = None
     routage_plafond: int = 3
+    # Outils métier (données structurées) proposés au LLM qui sait les appeler (Groq) ;
+    # false : réponse sans outil, avec les seuls extraits (LLM_TOOLS dans .env).
+    llm_tools: bool = True
 
     @model_validator(mode="after")
     def _default_models(self) -> "Settings":

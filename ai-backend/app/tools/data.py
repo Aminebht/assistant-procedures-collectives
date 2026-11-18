@@ -163,6 +163,20 @@ def list_prets(etude_id: str, dossier_id: str) -> list[Pret]:
     return [Pret(**row) for row in rows]
 
 
+def has_piece_type(etude_id: str, dossier_id: str, type_piece: str) -> bool:
+    """Le dossier de l'étude contient-il une pièce de ce type (par exemple un état du passif) ?"""
+    if not (is_uuid(etude_id) and is_uuid(dossier_id)):
+        return False
+    with connect() as conn:
+        row = conn.execute(
+            """select exists (
+                 select 1 from documents doc join dossiers d on d.id = doc.dossier_id
+                 where d.etude_id = %s and doc.dossier_id = %s and doc.type_piece::text = %s)""",
+            (etude_id, dossier_id, type_piece),
+        ).fetchone()
+    return bool(row and row["exists"])
+
+
 def count_structured(etude_id: str, dossier_ids: list[str]) -> dict[str, int]:
     """Nombre de lignes de chaque table structurée pour ces dossiers de l'étude : un outil sans
     données pour les dossiers consultés n'est pas proposé au LLM."""

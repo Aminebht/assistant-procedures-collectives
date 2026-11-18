@@ -1,6 +1,7 @@
 """Consigne et mise en forme de l'invite de l'assistant."""
 
 from app.retrieval.search import Hit
+from app.tools.metier import TYPE as DONNEES_STRUCTUREES
 
 SYSTEM_PROMPT = """Tu es un assistant pour des professionnels des procédures collectives.
 Tu réponds en français, de façon précise et concise, en Markdown.
@@ -19,8 +20,30 @@ consultés (vérifié mot à mot dans les pièces). Si l'un d'eux désigne une s
 une personne ou un dossier, l'information n'est pas dans les pièces : ne réponds pas avec les
 chiffres d'une autre société. S'il s'agit de mots ordinaires (« graphique », « avant »),
 ignore cette liste.
+Certains extraits peuvent être des données structurées d'un dossier (baux et loyers en vigueur,
+prêts, créances déclarées), calculées depuis les pièces. Un total calculé y est exact :
+reprends-le plutôt que de refaire l'addition. Cite ces extraits comme les autres. Ces données
+résument les pièces sans les remplacer : si un extrait de pièce donne un autre montant (état
+du passif, avenant, déclaration complémentaire), donne les deux et signale l'écart.
 Si les extraits ne permettent pas de répondre, réponds : « Je ne trouve pas l'information dans
 les pièces. », sans citer d'extrait."""
+
+
+# Choix des outils, dans un appel à part et sans les extraits : devant des extraits qui semblent
+# suffire, le modèle répondait seul (B9 : addition faite à la main, avenant oublié).
+CONSIGNE_OUTILS = """Tu prépares la réponse d'un assistant pour des administrateurs judiciaires.
+Des extraits de pièces seront fournis ensuite, mais ils sont partiels : ils peuvent omettre un
+bail, un avenant, un prêt ou une créance. Les outils donnent les données complètes d'un dossier,
+calculées depuis les pièces (totaux compris). Appelle les outils nécessaires quand la question
+porte sur une liste, un tableau, un total ou une comparaison de baux, loyers, prêts ou créances.
+N'appelle aucun outil pour une question sur un fait isolé (une date, un prix de cession, une
+clause), sur un seul élément (la créance d'un créancier, un prêt, le loyer d'un lot : sa pièce
+y répond, avec ses nuances) ou sur un sujet que les outils ne couvrent pas. Si aucun outil
+n'est utile, réponds seulement « aucun »."""
+
+
+def question_outils(question: str, dossiers: list[str]) -> str:
+    return f"Question : {question}\nDossiers consultés : {', '.join(dossiers)}"
 
 
 def build_prompt(
@@ -40,13 +63,23 @@ def build_prompt(
             "Mots de la question absents de toutes les pièces des dossiers consultés : "
             f"{', '.join(absents)}\n\n"
         )
-    passages = "\n\n".join(
-        f"[Extrait {rank} — {_origine(hit, noms)}p. {hit.page}]\n{hit.text}"
-        for rank, hit in enumerate(hits, start=1)
-    )
+    passages = format_extraits(hits, noms)
     return f"Question : {question}\n\n{entete}Extraits des pièces :\n\n{passages}"
+
+
+def format_extraits(hits: list[Hit], noms: dict[str, str], debut: int = 1) -> str:
+    """Les extraits numérotés à partir de `debut` : ceux de la recherche dans l'invite, ceux
+    d'un outil dans sa réponse, à la suite."""
+    return "\n\n".join(
+        f"[Extrait {rang} — {_origine(hit, noms)}]\n{hit.text}"
+        for rang, hit in enumerate(hits, start=debut)
+    )
 
 
 def _origine(hit: Hit, noms: dict[str, str]) -> str:
     dossier = noms.get(hit.dossier_id)
-    return f"dossier {dossier} — {hit.nom_fichier}, " if dossier else f"{hit.nom_fichier}, "
+    if hit.type_piece == DONNEES_STRUCTUREES:
+        source = "données structurées, calculées depuis les pièces"
+    else:
+        source = f"{hit.nom_fichier}, p. {hit.page}"
+    return f"dossier {dossier} — {source}" if dossier else source

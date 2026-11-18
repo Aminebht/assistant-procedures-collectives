@@ -1,4 +1,4 @@
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 
 class LLMProvider(Protocol):
@@ -18,3 +18,19 @@ class LLMProvider(Protocol):
     def complete(self, system: str, prompt: str) -> str:
         """Renvoie la réponse du modèle à `prompt`, sous la consigne `system`."""
         ...
+
+
+@runtime_checkable
+class ToolCallingProvider(Protocol):
+    """Capacité facultative : choisir des outils (`app/tools/metier.py`) d'après la question.
+
+    Le choix se fait à part, sans les extraits : devant des extraits qui semblent suffire, le
+    modèle répond seul et n'appelle pas l'outil (mesuré sur gpt-oss-20b). Un fournisseur sans
+    cette capacité (stub, Gemini ici) répond avec les seuls extraits : l'assistant perd les
+    données structurées, il ne casse pas. `tools` : nom, description et schéma JSON des
+    paramètres ; renvoie (nom, arguments), arguments à None s'ils sont illisibles.
+    """
+
+    def choose_tools(
+        self, system: str, prompt: str, tools: list[dict]
+    ) -> list[tuple[str, dict | None]]: ...

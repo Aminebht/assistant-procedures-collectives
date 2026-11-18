@@ -245,3 +245,54 @@ Une question qui bouge se rejoue (`--ids`), et une note surprenante se lit, rép
 - **Recherche hybride** (dense et lexicale fusionnées par Qdrant) : sur « CA Go Sport », les
   comptes annuels n'arrivaient qu'aux rangs 7 et 8 en dense.
 - **Lecture des pages scannées** (A2b : tableau d'amortissement).
+
+## 18/11 — Outils métier : le LLM choisit, le code calcule
+
+Trois outils (`app/tools/metier.py`) donnent les données structurées d'un dossier, calculées en
+SQL : `lister_baux` (loyer en vigueur, avenant appliqué, et total), `lister_prets`,
+`lister_creances` (montant **déclaré**, et total). Chaque ligne devient un extrait rattaché à sa
+pièce ; un total, à toutes les pièces qui le composent. Le LLM les cite comme les autres
+extraits, et les pièces citées deviennent des sources.
+
+- **L'étude n'est jamais un paramètre** : le code l'injecte. Le dossier est choisi par le LLM
+  parmi les dossiers consultés (liste fermée), puis ramené à son identifiant par le code. Une
+  demande impossible renvoie un message, jamais une exception.
+- **Le code ne propose que les outils qui ont des données** pour les dossiers consultés : Go
+  Sport n'a ni bail ni prêt, donc seulement `lister_creances`.
+- **Avant de s'y fier, les tables ont été confrontées aux pièces** : les 24 valeurs (baux,
+  avenant, prêts, créances) se retrouvent dans le texte de leur pièce d'origine ; aucune pièce de
+  ces types sans ligne.
+
+**Le LLM ne décide pas bien en lisant les extraits.** Première version : outils proposés au
+moment de rédiger. Sur cinq questions, aucun appel : sur B9, le raisonnement du modèle montre
+qu'il voit les baux dans les extraits, fait l'addition lui-même et oublie l'avenant (734 700).
+Avec une consigne plus ferme, B9 appelle l'outil une fois sur deux, à code égal.
+
+**Décision séparée de la réponse.** Un appel court ne reçoit que la question, les dossiers et
+le menu d'outils, sans les extraits ; le code exécute les outils choisis ; un seul appel rédige
+avec tous les extraits. Sur six questions, deux passes : 12 décisions justes sur 12 (outils pour
+les tableaux et totaux de baux et de prêts, aucun pour un prix de cession, une date, une
+indemnité d'éviction). Coût : quelques centaines de jetons par question, au lieu d'une boucle
+qui renvoie tous les extraits à chaque tour.
+
+**Données structurées qui écrasent une nuance.** Sur C11, l'outil des créances ne donne que le
+montant déclaré de la Banque Sequana : la réponse a alors omis l'état du passif, qui retient
+2 000 000 € de moins (justesse 1 → 0,50). Correction métier, pas propre à la question : quand un
+état du passif figure au dossier, chaque créance le rappelle (« le montant admis peut
+différer »), et la consigne demande de donner les deux montants si une pièce en donne un autre.
+C11 revient à 1,00, avec les deux montants et les deux sources.
+
+Mesure (`openai/gpt-oss-20b`, voyage-4-lite, juge exact) :
+
+| Question | Avant les outils | Après | Outil choisi |
+|---|---|---|---|
+| B9 (total des loyers) | 0 | **1,00**, deux passes | lister_baux : 720 300,00 €, 7 sources dont l'avenant |
+| A3 (tableau des baux) | 0,22 | **1,00** | lister_baux |
+| A3c, C13 (baux) | 1,00 / 0 au contrôle exact | 1,00 / **1,00** | lister_baux |
+| A2 (tableau des prêts) | 1,00 | 1,00 | lister_prets |
+| C11 (créance Sequana) | 1,00 | 1,00 | lister_creances, avec la nuance |
+| B6, B10 (fait isolé) | 1,00 | 1,00 | aucun |
+| A5 | 1,00 | 0 puis 1,00 | aucun (variabilité du modèle, pas des outils) |
+
+Interrupteur : `LLM_TOOLS=false` dans `.env` pour répondre sans outil. Le stub et Gemini ne
+choisissent pas d'outils : ils répondent avec les seuls extraits.

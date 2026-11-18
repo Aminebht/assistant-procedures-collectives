@@ -5,18 +5,32 @@ Hors dossier : le choix du ou des dossiers se fait sans LLM (`app/chat/routage.p
 même recherche, avec le même vecteur de question, dans les dossiers retenus (budget de passages
 partagé entre eux). Aucun dossier pertinent : réponse d'abstention fixe, sans appel au LLM.
 
+Outils métier (`app/tools/metier.py`) : le code ne propose que ceux qui ont des données pour les
+dossiers consultés ; le LLM choisit lesquels appeler, dans un appel court, d'après la question
+seule ; le code les exécute, étude imposée, et leurs résultats deviennent des extraits numérotés
+à la suite des passages ; le LLM rédige ensuite une seule fois, avec tous les extraits.
+
 Sources : les pièces que la réponse cite (`app/chat/citations.py`). L'indice (champ
 `confidence`) est la part des montants et dates de la réponse retrouvés dans les extraits cités
 (`app/chat/verification.py`) ; None quand il n'y a rien à vérifier, et pour une abstention, qui
 n'a pas non plus de sources.
 """
 
+import logging
+
 from app.chat import citations, routage, verification
-from app.chat.prompt import SYSTEM_PROMPT, build_prompt
+from app.chat.prompt import (
+    CONSIGNE_OUTILS,
+    SYSTEM_PROMPT,
+    build_prompt,
+    format_extraits,
+    question_outils,
+)
 from app.chat.schemas import AnswerRequest, AnswerResponse, Source
 from app.config import get_settings
 from app.embeddings import EmbeddingProvider
 from app.llm import LLMProvider
+from app.llm.base import ToolCallingProvider
 from app.retrieval.search import (
     Hit,
     QueryVector,
@@ -25,7 +39,11 @@ from app.retrieval.search import (
     search_vector,
     termes_absents,
 )
-from app.tools.data import get_dossier, list_dossiers
+from app.tools import metier
+from app.tools.data import count_structured, get_dossier, list_dossiers
+from app.tools.registry import TOOLS
+
+log = logging.getLogger(__name__)
 
 # Reconnue comme abstention par l'éval (« ne trouve pas ») ; la question hors dossier n'a trouvé
 # aucun dossier assez proche dans l'étude.
@@ -74,6 +92,17 @@ def answer_question(
     # (« pimkie »). Le LLM juge seulement s'ils désignent une société absente.
     perimetre = dossiers_cherches[0] if len(dossiers_cherches) == 1 else dossiers_cherches
     absents = termes_absents(request.question, etude_id=request.etude_id, dossiers=perimetre)
+    # Outils : le LLM choisit d'après la question seule, le code les exécute, leurs résultats
+    # s'ajoutent aux extraits. Le stub et Gemini ne choisissent pas : ni menu ni requête.
+    if settings.llm_tools and isinstance(provider, ToolCallingProvider):
+        outils = menu_outils(request.etude_id, dossiers_cherches, noms)
+        if outils:
+            executer = Executeur(request.etude_id, dossiers_cherches, noms, hits, outils)
+            demande = question_outils(request.question, [noms[d] for d in dossiers_cherches])
+            for nom, arguments in provider.choose_tools(CONSIGNE_OUTILS, demande, outils):
+                executer(nom, arguments)
+            # Noms des outils seulement : ni la question ni les données dans les journaux.
+            log.info("outils proposés=%d appelés=%s", len(outils), executer.appels or "-")
     prompt = build_prompt(request.question, hits, noms, absents)
     answer = provider.complete(SYSTEM_PROMPT, prompt)
     cited = citations.citer(answer, hits)
@@ -92,6 +121,66 @@ def answer_question(
         confidence=verification.indice(answer, [h.text for h in hits]),
         sources=group_sources(hits),
     )
+
+
+def menu_outils(etude_id: str, dossiers: list[str], noms: dict[str, str]) -> list[dict]:
+    """Les outils qui ont des données pour les dossiers consultés, avec le choix du dossier
+    restreint à ces dossiers (par leur nom)."""
+    lignes = count_structured(etude_id, dossiers)
+    choix = [noms[d] for d in dossiers if d in noms]
+    if not choix:
+        return []
+    menu = []
+    for nom, table in metier.TABLES.items():
+        if lignes.get(table, 0) == 0:
+            continue
+        outil = TOOLS[nom]
+        parametres = {**outil.parameters, "properties": {"dossier": {
+            **outil.parameters["properties"]["dossier"], "enum": choix}}}  # fmt: skip
+        menu.append({"name": nom, "description": outil.description, "parameters": parametres})
+    return menu
+
+
+class Executeur:
+    """Lance les outils que le LLM demande : étude imposée, dossier ramené à son identifiant
+    parmi les dossiers consultés, résultats ajoutés aux extraits (`hits`) à la suite. Ne lève
+    jamais : une demande impossible renvoie un message au LLM."""
+
+    def __init__(
+        self,
+        etude_id: str,
+        dossiers: list[str],
+        noms: dict[str, str],
+        hits: list[Hit],
+        outils: list[dict],
+    ) -> None:
+        self._etude_id = etude_id
+        self._ids = {noms[d]: d for d in dossiers if d in noms}
+        self._noms = noms
+        self._hits = hits
+        self._proposes = {o["name"] for o in outils}
+        self._deja: dict[tuple[str, str], str] = {}
+        self.appels: list[str] = []
+
+    def __call__(self, nom: str, arguments: dict | None) -> str:
+        if nom not in self._proposes:
+            return f"Erreur : l'outil « {nom} » n'est pas disponible."
+        dossier = (arguments or {}).get("dossier")
+        if dossier not in self._ids:
+            return f"Erreur : dossier inconnu. Dossiers possibles : {', '.join(self._ids)}."
+        cle = (nom, dossier)
+        if cle in self._deja:
+            return self._deja[cle]
+        self.appels.append(nom)
+        extraits = TOOLS[nom].run(self._etude_id, self._ids[dossier])
+        if not extraits:
+            resultat = "Aucune donnée structurée pour ce dossier."
+        else:
+            debut = len(self._hits) + 1
+            self._hits.extend(extraits)
+            resultat = format_extraits(extraits, self._noms, debut)
+        self._deja[cle] = resultat
+        return resultat
 
 
 def passages(

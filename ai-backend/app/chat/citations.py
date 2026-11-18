@@ -41,6 +41,7 @@ class Citations:
 def citer(reponse: str, hits: list[Hit]) -> Citations:
     """Pièces citées par la réponse (`hits` : les extraits, dans l'ordre de l'invite)."""
     renvois: dict[str, int] = {}  # pièce → numéro de renvoi
+    noms: dict[str, str] = {}
     pages: dict[str, set[int]] = {}
     cites: set[int] = set()
 
@@ -51,10 +52,15 @@ def citer(reponse: str, hits: list[Hit]) -> Citations:
                 continue  # numéro inventé : ignoré
             hit = hits[rang - 1]
             cites.add(rang)
-            renvoi = renvois.setdefault(hit.document_id, len(renvois) + 1)
-            pages.setdefault(hit.document_id, set()).add(hit.page)
-            if renvoi not in numeros:
-                numeros.append(renvoi)
+            for document_id, nom_fichier in (
+                (hit.document_id, hit.nom_fichier),
+                *hit.autres_pieces,
+            ):
+                noms.setdefault(document_id, nom_fichier)
+                renvoi = renvois.setdefault(document_id, len(renvois) + 1)
+                pages.setdefault(document_id, set()).add(hit.page)
+                if renvoi not in numeros:
+                    numeros.append(renvoi)
         if not numeros:
             return match[0]
         texte = "".join(f"[{n}]" for n in numeros)
@@ -66,7 +72,6 @@ def citer(reponse: str, hits: list[Hit]) -> Citations:
         return texte
 
     texte = _CITATION.sub(remplacer, reponse)
-    noms = {hit.document_id: hit.nom_fichier for hit in hits}
     sources = [
         Source(document_id=doc, nom_fichier=noms[doc], pages=sorted(pages[doc]))
         for doc in sorted(renvois, key=renvois.__getitem__)

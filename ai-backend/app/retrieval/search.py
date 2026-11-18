@@ -24,6 +24,9 @@ class Hit:
     page: int
     text: str
     dossier_id: str = ""
+    # Autres pièces dont l'extrait est tiré, (document_id, nom_fichier) : le total d'un outil
+    # métier vient de plusieurs pièces.
+    autres_pieces: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
