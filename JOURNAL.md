@@ -497,6 +497,32 @@ Ce qui en découle pour la suite :
 - **Ensuite, joindre les passages voisins** : le court terme de A1 et les 41 salariés de C14 sont
   juste après un passage envoyé.
 
+## 18/11 — Audit du découpage
+
+Avant de changer le découpage, le mesurer sur tout le corpus, pas sur l'éval. `make audit` lit
+les 47 PDF, les découpe avec le découpeur de l'indexation et compte ce qui casse une unité
+d'information, sans vecteur ni base (8 secondes, aucun appel) : on peut itérer sur le découpage
+autant qu'il faut et ne réindexer qu'une fois.
+
+| Contrôle | Découpage actuel |
+|---|---|
+| Lignes de tableau coupées | 5 sur 164 |
+| Lignes de tableau sans leur en-tête | 15 sur 164 |
+| Coupures dans une phrase ou un mot | 14 sur 112 frontières |
+| Passages sans titre de pièce ni de section | 51 sur 159 |
+| Passages pollués par le filigrane | 87 sur 159 |
+| Mots perdus | 11 |
+| Pages avec une image (texte non lu) | 6 sur 65 |
+
+- **Le filigrane** est extrait avec le texte dans 87 passages sur 159, et ses lettres se glissent
+  dans les mots et les nombres (« 1 650test000 € ») : c'est lui qui « coupe » les 5 lignes de
+  tableau et fait perdre les 11 mots.
+- **Les coupures dans un mot** viennent de la fenêtre glissante des paragraphes de plus de 700
+  caractères : « l'état récapitu | -part des charges », dans tous les baux.
+- **Les lignes orphelines** sont la fin des tableaux : totaux, dernières lignes (Outdoor
+  Dauphiné), chronologies.
+- **Les pages avec une image** sont les tableaux d'amortissement scannés (A2b).
+
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
 L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels
