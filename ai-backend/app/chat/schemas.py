@@ -4,8 +4,9 @@ from pydantic import BaseModel, Field
 class AnswerRequest(BaseModel):
     question: str = Field(min_length=1, max_length=4000)
     etude_id: str = Field(min_length=1)
-    # Requis : l'assistant ne cherche que dans le dossier de la conversation.
-    dossier_id: str = Field(min_length=1)
+    # None : question sur tout le portefeuille de l'étude. Une chaîne vide reste refusée (422),
+    # pour ne pas confondre « aucun dossier » avec un identifiant mal transmis.
+    dossier_id: str | None = Field(default=None, min_length=1)
 
 
 class Source(BaseModel):

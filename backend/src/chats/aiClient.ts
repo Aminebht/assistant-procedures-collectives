@@ -17,7 +17,8 @@ export type AiAnswer = z.infer<typeof answerSchema>;
 export interface AnswerRequest {
   question: string;
   etude_id: string;
-  dossier_id: string;
+  /** null : question sur tout le portefeuille de l'étude, l'IA retrouve le ou les dossiers. */
+  dossier_id: string | null;
 }
 
 export interface AiClient {

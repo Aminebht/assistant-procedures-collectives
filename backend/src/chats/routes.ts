@@ -15,14 +15,15 @@ export const INTERRUPTED_MESSAGE = "La réponse n'est jamais arrivée (service i
 /** Au-delà du délai de l'IA, plus rien ne viendra compléter une réponse `pending`. */
 const STALE_MARGIN_MS = 60_000;
 
-const createChatBody = z.object({ dossier_id: z.string().uuid() });
+// Sans dossier (absent ou null) : la conversation porte sur tout le portefeuille de l'étude.
+const createChatBody = z.object({ dossier_id: z.string().uuid().nullish() });
 const postMessageBody = z.object({ content: z.string().trim().min(1).max(4000) });
 
 const MESSAGE_COLUMNS = 'id, role, content, status, confidence, sources, created_at';
 
 interface ChatRow {
   id: string;
-  dossier_id: string;
+  dossier_id: string | null;
 }
 
 interface MessageRow {
@@ -47,7 +48,7 @@ export function chatsRouter(db: Db, ai: AiClient, logger: Logger, aiTimeoutMs = 
    * Calcule la réponse en arrière-plan ; le front la récupère par polling. Ne rejette jamais :
    * appelée sans `await`, une promesse rejetée arrêterait le processus Node.
    */
-  async function answerInBackground(messageId: string, question: string, etudeId: string, dossierId: string) {
+  async function answerInBackground(messageId: string, question: string, etudeId: string, dossierId: string | null) {
     try {
       const result = await ai.answer({ question, etude_id: etudeId, dossier_id: dossierId });
       await db.query(
@@ -73,11 +74,11 @@ export function chatsRouter(db: Db, ai: AiClient, logger: Logger, aiTimeoutMs = 
     asyncHandler(async (req, res) => {
       const { etude_id, sub } = sessionOf(req);
       const { dossier_id } = createChatBody.parse(req.body);
-      await assertDossierInEtude(db, dossier_id, etude_id);
+      if (dossier_id) await assertDossierInEtude(db, dossier_id, etude_id);
       const [chat] = await db.query(
         `insert into chats (etude_id, user_id, dossier_id) values ($1, $2, $3)
          returning id, dossier_id, created_at`,
-        [etude_id, sub, dossier_id],
+        [etude_id, sub, dossier_id ?? null],
       );
       res.status(201).json(chat);
     }),

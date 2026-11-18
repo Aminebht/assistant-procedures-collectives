@@ -66,9 +66,12 @@ Pas de streaming : le front crée la conversation, envoie la question, puis inte
 
 | Méthode | Chemin | Corps | Réponse |
 |---|---|---|---|
-| PUT | `/chats` | `{ dossier_id }` | `201 { id, dossier_id, created_at }` ; `400` sans `dossier_id` ; `404` dossier |
+| PUT | `/chats` | `{ dossier_id? }` | `201 { id, dossier_id, created_at }` ; `400` si `dossier_id` n'est pas un uuid ; `404` dossier |
 | POST | `/chats/:id/messages` | `{ content }` | `201 { user_message, assistant_message }` ; `404` conversation |
 | GET | `/chats/:id/messages` | | `Message[]`, question avant réponse ; `404` conversation |
+
+Sans `dossier_id` (absent ou `null`), la conversation porte sur tout le portefeuille de l'étude :
+l'assistant retrouve lui-même le ou les dossiers concernés, et la réponse `dossier_id` vaut `null`.
 
 Une conversation appartient à l'utilisateur qui l'a créée : un collègue de la même étude reçoit
 `404`. `content` : 1 à 4 000 caractères (espaces de bord retirés). Chaque question est envoyée

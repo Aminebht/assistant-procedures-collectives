@@ -1,5 +1,6 @@
 from fastapi.testclient import TestClient
 
+from app.chat.schemas import AnswerRequest
 from app.config import ConfigurationError, get_settings
 from app.embeddings import get_embedder
 from app.llm import get_provider
@@ -19,10 +20,15 @@ def test_answer_requires_the_internal_token():
     assert client.post("/v1/assistant/reply", json=body, headers=wrong).status_code == 401
 
 
-def test_a_question_without_dossier_is_refused():
+def test_an_empty_dossier_id_is_refused():
     headers = {"x-internal-token": get_settings().internal_token}
     body = {"question": "?", "etude_id": "e", "dossier_id": ""}
     assert client.post("/v1/assistant/reply", json=body, headers=headers).status_code == 422
+
+
+def test_dossier_id_is_optional():
+    assert AnswerRequest(question="?", etude_id="e").dossier_id is None
+    assert AnswerRequest(question="?", etude_id="e", dossier_id=None).dossier_id is None
 
 
 def test_a_missing_key_answers_503_with_its_code():

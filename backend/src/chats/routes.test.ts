@@ -37,9 +37,58 @@ describe('flux du chatbot', () => {
     expect(insert?.params).toEqual([ETUDE_A, USER_A, DOSSIER]);
   });
 
-  it('exige un dossier pour créer une conversation', async () => {
+  it('crée une conversation sur tout le portefeuille quand aucun dossier n’est donné', async () => {
+    for (const body of [{}, { dossier_id: null }]) {
+      const { app, queries } = build(fakeAi(async () => ({ answer: '', confidence: null, sources: [] })));
+      await request(app).put('/api/v1/chats').set('authorization', bearer()).send(body).expect(201);
+      expect(queries.some((q) => q.sql.startsWith('select 1 from dossiers'))).toBe(false);
+      const insert = queries.find((q) => q.sql.startsWith('insert into chats'));
+      expect(insert?.params).toEqual([ETUDE_A, USER_A, null]);
+    }
+  });
+
+  it('refuse un dossier_id qui n’est pas un uuid', async () => {
     const { app } = build(fakeAi(async () => ({ answer: '', confidence: null, sources: [] })));
-    await request(app).put('/api/v1/chats').set('authorization', bearer()).send({}).expect(400);
+    await request(app).put('/api/v1/chats').set('authorization', bearer()).send({ dossier_id: '' }).expect(400);
+  });
+
+  it('répond 404 pour un dossier d’une autre étude', async () => {
+    const { db } = fakeDb(() => []);
+    const app = createApp({
+      db,
+      ai: fakeAi(async () => ({ answer: '', confidence: null, sources: [] })),
+      logger: silentLogger,
+      jwtSecret: JWT_SECRET,
+      corpusDir: '/tmp',
+      aiTimeoutMs: 240_000,
+    });
+    await request(app).put('/api/v1/chats').set('authorization', bearer()).send({ dossier_id: DOSSIER }).expect(404);
+  });
+
+  it('transmet un dossier null à l’IA pour une conversation de portefeuille', async () => {
+    const answer = jest.fn<ReturnType<AiClient['answer']>, Parameters<AiClient['answer']>>(async () => ({
+      answer: 'Réponse',
+      confidence: null,
+      sources: [],
+    }));
+    const { db } = fakeDb((sql) => {
+      if (sql.startsWith('select id, dossier_id from chats')) return [{ id: CHAT, dossier_id: null }];
+      if (sql.startsWith('with question as')) {
+        return [
+          { id: 'u', role: 'user', status: 'done' },
+          { id: ASSISTANT_MSG, role: 'assistant', status: 'pending' },
+        ];
+      }
+      return [];
+    });
+    const app = createApp({ db, ai: fakeAi(answer), logger: silentLogger, jwtSecret: JWT_SECRET, corpusDir: '/tmp', aiTimeoutMs: 240_000 });
+    await request(app)
+      .post(`/api/v1/chats/${CHAT}/messages`)
+      .set('authorization', bearer())
+      .send({ content: 'Quel prix pour Intersport ?' })
+      .expect(201);
+    await flush();
+    expect(answer).toHaveBeenCalledWith({ question: 'Quel prix pour Intersport ?', etude_id: ETUDE_A, dossier_id: null });
   });
 
   it('répond 201 tout de suite puis enregistre la réponse de l’IA', async () => {
