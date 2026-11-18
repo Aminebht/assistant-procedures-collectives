@@ -14,16 +14,32 @@ Chaque extrait indique le dossier auquel il appartient :
 - n'attribue jamais à une société ou à un dossier un chiffre tiré d'un extrait d'un autre
   dossier ; si la question porte sur une société ou un dossier qui n'apparaît dans aucun
   extrait, c'est que tu ne trouves pas l'information.
+L'invite peut lister des mots de la question absents de toutes les pièces des dossiers
+consultés (vérifié mot à mot dans les pièces). Si l'un d'eux désigne une société, une banque,
+une personne ou un dossier, l'information n'est pas dans les pièces : ne réponds pas avec les
+chiffres d'une autre société. S'il s'agit de mots ordinaires (« graphique », « avant »),
+ignore cette liste.
 Si les extraits ne permettent pas de répondre, réponds : « Je ne trouve pas l'information dans
 les pièces. », sans citer d'extrait."""
 
 
-def build_prompt(question: str, hits: list[Hit], noms: dict[str, str] | None = None) -> str:
-    """L'invite : la question, les dossiers des extraits, puis les extraits, chacun étiqueté par
-    son dossier quand il est connu (`noms` : identifiant du dossier → nom)."""
+def build_prompt(
+    question: str,
+    hits: list[Hit],
+    noms: dict[str, str] | None = None,
+    absents: list[str] | None = None,
+) -> str:
+    """L'invite : la question, les dossiers des extraits, les mots de la question absents des
+    pièces, puis les extraits, chacun étiqueté par son dossier quand il est connu (`noms` :
+    identifiant du dossier → nom)."""
     noms = noms or {}
     dossiers = list(dict.fromkeys(noms[h.dossier_id] for h in hits if h.dossier_id in noms))
     entete = f"Dossiers des extraits : {', '.join(dossiers)}\n\n" if dossiers else ""
+    if absents:
+        entete += (
+            "Mots de la question absents de toutes les pièces des dossiers consultés : "
+            f"{', '.join(absents)}\n\n"
+        )
     passages = "\n\n".join(
         f"[Extrait {rank} — {_origine(hit, noms)}p. {hit.page}]\n{hit.text}"
         for rank, hit in enumerate(hits, start=1)

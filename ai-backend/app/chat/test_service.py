@@ -54,6 +54,24 @@ def test_extracts_are_labelled_with_their_dossier():
     assert "Loyer 10 000 €." in StubProvider().complete("", prompt)
 
 
+class PromptLLM:
+    name = "invite"
+
+    def __init__(self):
+        self.prompt = ""
+
+    def complete(self, system: str, prompt: str) -> str:
+        self.prompt = prompt
+        return "réponse"
+
+
+def test_absent_words_are_given_to_the_llm_as_evidence(monkeypatch):
+    fake_routing(monkeypatch, scores={"c": 0.41, "g": 0.31})
+    llm = PromptLLM()
+    answer_question(AnswerRequest(question="Passif de Pimkie ?", etude_id="a"), llm, None)
+    assert "absents de toutes les pièces des dossiers consultés : pimkie\n" in llm.prompt
+
+
 def test_the_prompt_lists_the_dossiers_of_the_extracts_once():
     extraits = [
         Hit(0.6, "d1", "A.pdf", "bail", 1, "a", dossier_id="g"),
@@ -116,6 +134,7 @@ def fake_routing(monkeypatch, *, scores, using="dense-voyage-voyage-4-lite"):
     monkeypatch.setattr(service, "query_vector", lambda q, e: QueryVector(using, [0.0]))
     monkeypatch.setattr(service, "best_score_by_dossier", vote)
     monkeypatch.setattr(service, "search_vector", search)
+    monkeypatch.setattr(service, "termes_absents", lambda q, *, etude_id, dossiers: ["pimkie"])
     return calls
 
 

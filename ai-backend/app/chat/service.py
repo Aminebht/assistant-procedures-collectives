@@ -23,6 +23,7 @@ from app.retrieval.search import (
     best_score_by_dossier,
     query_vector,
     search_vector,
+    termes_absents,
 )
 from app.tools.data import get_dossier, list_dossiers
 
@@ -69,7 +70,12 @@ def answer_question(
 
     dossiers_cherches = retenus[: settings.routage_plafond]
     hits = passages(query, request.etude_id, dossiers_cherches, settings.top_k, partager=partager)
-    answer = provider.complete(SYSTEM_PROMPT, build_prompt(request.question, hits, noms))
+    # Preuve mot à mot, sans LLM : les mots de la question absents des dossiers consultés
+    # (« pimkie »). Le LLM juge seulement s'ils désignent une société absente.
+    perimetre = dossiers_cherches[0] if len(dossiers_cherches) == 1 else dossiers_cherches
+    absents = termes_absents(request.question, etude_id=request.etude_id, dossiers=perimetre)
+    prompt = build_prompt(request.question, hits, noms, absents)
+    answer = provider.complete(SYSTEM_PROMPT, prompt)
     cited = citations.citer(answer, hits)
     if cited.sources:
         # Seules les pièces citées sont des sources ; les renvois [n] remplacent « Extrait n ».

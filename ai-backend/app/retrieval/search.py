@@ -11,7 +11,7 @@ from qdrant_client import models
 from app.config import get_settings
 from app.embeddings import EmbeddingProvider
 from app.embeddings.base import vector_name
-from app.retrieval.lexical import sparse_vector
+from app.retrieval.lexical import sparse_vector, tokenize
 from app.retrieval.store import LEXICAL, dense_vectors, get_client
 
 
@@ -101,6 +101,34 @@ def best_score_by_dossier(
         with_payload=False,
     )
     return {str(group.id): group.hits[0].score for group in response.groups if group.hits}
+
+
+def termes_absents(question: str, *, etude_id: str, dossiers: str | list[str]) -> list[str]:
+    """Mots de la question qui n'apparaissent dans aucune pièce des dossiers donnés.
+
+    Index lexical (sans casse ni accents, sans dépendre du modèle d'embedding), une requête
+    par mot, envoyées en un seul aller-retour. Les mots outils et les nombres sont ignorés.
+    """
+    mots = list(dict.fromkeys(m for m in tokenize(question) if m.isalpha() and len(m) >= 3))
+    if not mots:
+        return []
+    requetes = []
+    for mot in mots:
+        indices, values = sparse_vector(mot)
+        requetes.append(
+            models.QueryRequest(
+                query=models.SparseVector(indices=indices, values=values),
+                using=LEXICAL,
+                filter=scope_filter(etude_id, dossiers),
+                limit=1,
+            )
+        )
+    reponses = get_client().query_batch_points(get_settings().qdrant_collection, requetes)
+    return [
+        mot
+        for mot, reponse in zip(mots, reponses, strict=True)
+        if not any(point.score > 0 for point in reponse.points)
+    ]
 
 
 def _hit(score: float, payload: dict) -> Hit:

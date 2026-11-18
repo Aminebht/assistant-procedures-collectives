@@ -168,3 +168,31 @@ Mesure (`openai/gpt-oss-20b`, voyage-4-lite, juge exact) :
 Ces abstentions reposent sur le LLM : deux passes stables sur le 20b ne prouvent pas qu'elles
 tiendront sur tout modèle ni sur toute formulation. Le garde-fou sans LLM (mots de la question
 absents du vocabulaire de l'étude) reste la piste pour ne plus en dépendre.
+
+## 18/11 — Mots absents des pièces : une preuve donnée au LLM
+
+L'index lexical de Qdrant (déjà présent sur chaque passage, indépendant du modèle d'embedding)
+dit exactement si un mot apparaît dans les pièces : une requête par mot de la question,
+filtrée sur les dossiers consultés, en un seul aller-retour. Sans casse ni accents :
+« orpea » en minuscules est détecté comme « Orpea ».
+
+| Question | Mots absents des dossiers consultés |
+|---|---|
+| Passif de Pimkie (accueil) | pimkie |
+| Passif d'orpea (accueil) | orpea |
+| Prix pour Intersport, posée dans Camaïeu | intersport (présent dans Go Sport) |
+| Loyer du lot 12 avant l'avenant (C12) | etait, avant |
+
+Ce signal ne suffit pas seul : « pimkie » et « avant » sont tous deux absents des pièces, et
+rien dans le corpus ne dit que l'un nomme une société et l'autre non. Mesuré : retirer le mot
+de la question fait monter le score dense de +0,106 pour Sequana, mais de +0,016 seulement pour
+Pimkie (inconnu du modèle d'embedding), autant que pour « avant » (+0,012). Le seuil de score
+ne sépare pas mieux (Sequana 0,480, C12 0,494).
+
+Décision : les mots absents sont **donnés au LLM comme une preuve vérifiée**, dans l'invite.
+Le LLM ne devine plus qu'une société manque, il le lit, et ne juge que si le mot nomme une
+société ou est un mot ordinaire.
+
+Mesure (`openai/gpt-oss-20b`, juge exact) : pièges P1 à P3 à 1,00 ; aucune question refusée à
+tort parmi celles qui contiennent des mots ordinaires absents des pièces : C12, A5, A3b, B6,
+B7 à 1,00, A4 (0,67) et C14 (0,75) inchangées.
