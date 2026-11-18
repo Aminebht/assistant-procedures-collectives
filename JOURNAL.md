@@ -366,7 +366,17 @@ affirmation est-elle appuyée par la pièce qu'elle cite ?
   autres. Sur « baux sous-loués » : 3 lignes appuyées, et la phrase finale sur le lot 21 sans
   source citée, à vérifier. Limites : la négation n'est pas vue, et « appuyée » ne veut pas dire
   « à jour ».
-- **Un second LLM vérificateur.** Il reçoit la réponse et les extraits cités, et juge chaque
-  affirmation (appuyée, contredite, absente des extraits). C'est le seul contrôle sémantique
-  (négation, reformulation), au prix d'un appel de plus par réponse et d'une dépendance au
-  modèle ; à mesurer sur l'éval avant de l'adopter.
+- **Prochaine étape : un second LLM vérificateur, qui donne l'indice de confiance.** Il reçoit
+  la réponse et les extraits qu'elle cite, découpe lui-même la réponse en affirmations et dit
+  lesquelles les extraits confirment. Il renvoie la liste des affirmations avec leur verdict
+  (JSON) ; le code calcule l'indice (confirmées / total), pour qu'une erreur de calcul du LLM
+  ne fausse pas le score. Toute réponse a alors un indice, chiffres ou non. C'est le seul
+  contrôle sémantique (négation, reformulation).
+  - Il ne bloque jamais une réponse : sortie illisible ou quota atteint, et l'indice revient au
+    contrôle des chiffres ; un interrupteur dans `.env` pour s'en passer.
+  - Coût : un appel de plus par réponse, environ 1 000 à 2 000 jetons (seuls les extraits
+    cités, pas les 8 passages).
+  - Un modèle différent du rédacteur serait plus indépendant : deux appels au même modèle
+    font souvent les mêmes erreurs.
+  - À mesurer avant de s'y fier : sur des réponses justes, et sur des réponses où une erreur
+    est glissée exprès (un montant ou un nom changé). S'il ne la repère pas, il ne sert à rien.
