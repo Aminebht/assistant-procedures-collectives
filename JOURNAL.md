@@ -3,6 +3,46 @@
 Décisions, mesures et constats, dans l'ordre. Les scores ne se comparent qu'avec le même modèle
 et le même juge ; chaque mesure dit lesquels.
 
+## Bilan : les limites connues du README, et ce qui en a été fait
+
+Mesure de départ et mesure sur le code final, dans les mêmes conditions (`openai/gpt-oss-20b`,
+voyage-4-lite, juge exact, 19 questions de `eval/preparation.yaml`, une passe) :
+
+| Mesure | Départ | Final |
+|---|---|---|
+| justesse | 0,57 | **0,98** |
+| sources_precision | 0,59 | **0,97** |
+| sources_rappel | 0,85 | **1,00** |
+| abstention | 0,17 | **1,00** |
+| cloisonnement | 1,00 | 1,00 |
+
+S'y ajoutent `eval/pieges.yaml` (questions sans réponse dans les pièces : 4 sur 4) et
+`eval/portefeuille.yaml` (questions sur tout le portefeuille, dont une posée par l'étude B : 6 sur
+6).
+
+| Limite du README | Ce qui a été fait | Mesure |
+|---|---|---|
+| Une seule recherche, 8 passages au plus, filtrée sur le dossier courant | Choix du ou des dossiers sans LLM (dossier nommé, sinon vote sur le meilleur passage de chaque dossier, seuils étalonnés) ; outils métier en SQL pour les listes et les totaux (baux, prêts, créances) ; pièces découpées selon leur structure (tableaux entiers sous leur en-tête, titre de la pièce et de la section en tête de chaque passage, sans filigrane) | A3 0,11 → 1,00 ; B9 0 → 1,00 ; A4 0,67 → 1,00 |
+| Indisponible hors d'un dossier, sans contexte sur le dossier | L'assistant s'ouvre depuis l'accueil ; l'analyse de la portée distingue un dossier, quelques dossiers ou tout le portefeuille ; quatre outils de portefeuille ; la fiche du dossier dans l'invite | B6, B7, C15b 0 → 1,00 ; portefeuille 6 sur 6 |
+| Un « indice de confiance » moyenne des similarités, affiché même quand l'assistant ne sait pas | Indice de vérification : la part des montants et dates de la réponse retrouvés dans les extraits qu'elle cite ; aucun indice pour une abstention | abstention 0,17 → 1,00 |
+| Toutes les pièces retrouvées affichées comme sources | Seules les pièces citées, renvois numérotés dans la réponse | précision 0,59 → 0,97 |
+| Pages scannées non lues | OCR à l'indexation derrière `OCR_PROVIDER=aucun\|gemini`, avec cache ; chaque passage lu par OCR le signale | 516 nombres lus sur 516 ; A2b 0 → 1,00 |
+| Ni aperçu des pièces, ni historique | Visionneuse de la pièce citée à la bonne page, à côté de la conversation ; aperçu des documents générés ; historique des conversations par dossier et pour le portefeuille | — |
+
+**Indépendance du modèle.** Chaque fournisseur passe par une interface : LLM, embeddings, OCR.
+L'appel d'outils est une capacité facultative du LLM : sans elle, l'assistant répond quand même,
+sans outils. Les seuils du choix du dossier sont étalonnés par modèle d'embedding, et un modèle non
+étalonné ne filtre rien. L'index livré contient les vecteurs de Voyage et de Gemini. Deux
+interrupteurs dans `.env` : `LLM_TOOLS` et `OCR_PROVIDER`.
+
+**Ce qui reste**, détaillé plus bas :
+- un fait peut rester hors des 8 passages (A1, le passif à court terme, au rang 13) ;
+- une même pièce peut occuper plusieurs des 8 places ;
+- l'écart du choix du dossier repose sur un seul exemple de question à deux dossiers ;
+- l'indice ne vérifie que les chiffres, pas leur attribution (piste : un second LLM vérificateur) ;
+- l'historique est affiché mais ne sert pas de contexte aux questions de suivi ;
+- trois phrases restent coupées entre deux pages.
+
 ## 17/11 — Mesure de départ (« avant »)
 
 Code d'origine (premier commit), LLM `groq` `openai/gpt-oss-20b`, embeddings `voyage-4-lite`,
@@ -598,6 +638,12 @@ questions, une passe).
   affiche alors toutes les pièces lues, déclarations de créance comprises.
 - Pièges P1 à P4 et choix du dossier (B6, B7, C15, C15b) : 1,00, le plancher de 0,40 tient avec
   le contexte en tête des passages.
+- **Jeu portefeuille rejoué : F6 notée 0, cloisonnement compris, à tort.** La réponse de l'étude B
+  liste l'état du passif d'Orpea, où figure l'URSSAF d'Île-de-France, un créancier d'Orpea ; or
+  j'avais interdit le mot « URSSAF » en pensant à celles de l'étude A. L'attente vise maintenant
+  ce qui serait une fuite (URSSAF Nord-Pas-de-Calais et Rhône-Alpes, leurs montants), et l'état
+  du passif et le compte rendu sont des sources acceptées. Même réponse : 1,00 ; jeu portefeuille
+  6 sur 6.
 
 Rappel de la recherche, croisé avec ces réponses : 1 élément reçu et pas utilisé (au lieu de 3),
 1 jamais reçu (au lieu de 3). Deux reculs de la recherche, rattrapés par les outils SQL : pour A2,
