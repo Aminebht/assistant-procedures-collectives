@@ -1,36 +1,88 @@
-"""Réponse à une question posée dans un dossier.
+"""Réponse à une question, posée dans un dossier ou sur tout le portefeuille de l'étude.
 
-Une seule recherche (top-k fixe), une seule génération. L'indice de confiance est la moyenne
-des scores de similarité des passages retenus, ramenée entre 0 et 1, et toutes les pièces
-retenues sont renvoyées comme sources.
+Dans un dossier : une recherche (top-k fixe) dans ce dossier, une génération.
+Hors dossier : le choix du ou des dossiers se fait sans LLM (`app/chat/routage.py`), puis la
+même recherche, avec le même vecteur de question, dans les dossiers retenus (budget de passages
+partagé entre eux). Aucun dossier pertinent : réponse d'abstention fixe, sans appel au LLM.
+
+L'indice de confiance est la moyenne des scores de similarité des passages retenus, ramenée
+entre 0 et 1, et toutes les pièces retenues sont renvoyées comme sources.
 """
 
 from statistics import fmean
 
+from app.chat import routage
 from app.chat.prompt import SYSTEM_PROMPT, build_prompt
 from app.chat.schemas import AnswerRequest, AnswerResponse, Source
 from app.config import get_settings
 from app.embeddings import EmbeddingProvider
 from app.llm import LLMProvider
-from app.retrieval.search import Hit, search
+from app.retrieval.search import (
+    Hit,
+    QueryVector,
+    best_score_by_dossier,
+    query_vector,
+    search_vector,
+)
+from app.tools.data import get_dossier, list_dossiers
+
+# Reconnue comme abstention par l'éval (« ne trouve pas ») ; la question hors dossier n'a trouvé
+# aucun dossier assez proche dans l'étude.
+ABSTENTION_PORTEFEUILLE = (
+    "Je ne trouve pas cette information dans les dossiers de votre portefeuille. "
+    "Précisez le dossier concerné."
+)
 
 
 def answer_question(
     request: AnswerRequest, provider: LLMProvider, embedder: EmbeddingProvider | None
 ) -> AnswerResponse:
-    hits = search(
-        request.question,
-        etude_id=request.etude_id,
-        dossier_id=request.dossier_id,
-        embedder=embedder,
-        limit=get_settings().top_k,
-    )
-    answer = provider.complete(SYSTEM_PROMPT, build_prompt(request.question, hits))
+    settings = get_settings()
+    dossiers = list_dossiers(request.etude_id)
+    noms = {d.id: d.nom for d in dossiers}
+    query = query_vector(request.question, embedder)
+
+    if request.dossier_id:
+        retenus = [request.dossier_id]
+        if request.dossier_id not in noms and (
+            dossier := get_dossier(request.etude_id, request.dossier_id)
+        ):
+            noms[dossier.id] = dossier.nom  # dossier archivé : absent de list_dossiers
+    else:
+        retenus = routage.dossiers_nommes(request.question, dossiers) or routage.choisir(
+            best_score_by_dossier(query, etude_id=request.etude_id, dossiers=list(noms)),
+            routage.seuils(query.using, settings),
+            settings.routage_plafond,
+        )
+        if not retenus:
+            return AnswerResponse(answer=ABSTENTION_PORTEFEUILLE, confidence=None, sources=[])
+
+    hits = passages(query, request.etude_id, retenus[: settings.routage_plafond], settings.top_k)
+    answer = provider.complete(SYSTEM_PROMPT, build_prompt(request.question, hits, noms))
     return AnswerResponse(
         answer=answer,
         confidence=confidence(hits, dense=embedder is not None),
         sources=group_sources(hits),
     )
+
+
+def passages(query: QueryVector, etude_id: str, dossiers: list[str], top_k: int) -> list[Hit]:
+    """Les passages des dossiers retenus, budget partagé : une recherche globale pourrait être
+    accaparée par un seul dossier alors que la question les concerne tous."""
+    if len(dossiers) == 1:
+        return search_vector(query, etude_id=etude_id, dossiers=dossiers[0], limit=top_k)
+    hits = [
+        hit
+        for dossier, part in zip(dossiers, repartir(top_k, len(dossiers)), strict=True)
+        for hit in search_vector(query, etude_id=etude_id, dossiers=dossier, limit=part)
+    ]
+    return sorted(hits, key=lambda h: h.score, reverse=True)
+
+
+def repartir(total: int, parts: int) -> list[int]:
+    """`total` en `parts` entiers presque égaux, le reste aux premiers : 8 en 3 donne 3, 3, 2."""
+    base, reste = divmod(total, parts)
+    return [base + (i < reste) for i in range(parts)]
 
 
 def confidence(hits: list[Hit], *, dense: bool) -> float:

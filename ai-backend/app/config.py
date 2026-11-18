@@ -54,6 +54,11 @@ class Settings(BaseSettings):
     snapshot_path: Path = ROOT / "corpus" / "qdrant" / "pieces.snapshot"
 
     top_k: int = 8
+    # Choix du dossier pour une question hors dossier (app/chat/routage.py). Vides : les seuils
+    # étalonnés pour le modèle d'embedding (SEUILS), aucun filtrage pour un modèle non étalonné.
+    routage_plancher: float | None = None
+    routage_ecart: float | None = None
+    routage_plafond: int = 3
 
     @model_validator(mode="after")
     def _default_models(self) -> "Settings":

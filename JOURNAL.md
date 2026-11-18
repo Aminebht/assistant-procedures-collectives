@@ -39,3 +39,39 @@ juge `exact`, une passe (détail local : `eval/resultats/2026-11-17_203953-*`, i
 
 Durées : trois réponses à ~55 s sans aucun 429 ; c'est la limite locale `GROQ_TPM=8000` qui
 espace les appels.
+
+## 18/11 — Conception du choix de dossier
+
+Décisions :
+
+- **Le choix du dossier se fait sans LLM.** Un dossier nommé dans la question (nom, débiteur,
+  enseigne, en mots entiers, sans casse ni accents) est retenu d'office. Sinon, une requête
+  Qdrant groupée par dossier note chaque dossier par son meilleur passage, puis trois règles :
+  plancher (aucun dossier assez proche : abstention fixe, sans LLM), écart au premier (garder
+  les dossiers à égalité, cas URSSAF), plafond (3).
+- **Pourquoi pas une requête par dossier ni un LLM routeur :** à 1 000 dossiers, il faut un
+  coût constant par question ; le LLM ne connaît que les noms des dossiers, pas leur contenu.
+- **Seuils étalonnés, pas devinés** : sur les 19 questions posées hors dossier (voyage-4-lite),
+  le bon dossier est toujours premier ; bons dossiers ≥ 0,464, Orpea vu de l'étude A 0,343 →
+  plancher 0,40 ; écart ≥ 0,104 quand un seul dossier est attendu, ≤ 0,039 sinon → écart 0,07.
+  Un modèle non étalonné (Gemini, lexical) ne filtre rien.
+- **Mise à l'épreuve de la conception :** le plancher ne repose que sur un négatif ;
+  « passif de Pimkie » (société inventée) obtient 0,41 et « prêt de la Banque Sequana » 0,48 :
+  aucun seuil ne les sépare des bonnes questions. Un garde-fou sans LLM (mots de la question
+  absents du vocabulaire de l'étude) a été étudié puis **reporté** ; pour l'instant, c'est le
+  LLM, avec des extraits étiquetés par dossier, qui doit refuser une société absente.
+- **Coupé pour l'instant :** appels d'outils (3 tours ≈ 8 à 10 k jetons, au-delà du quota par
+  minute de Groq) et contexte « portefeuille ».
+
+## 18/11 — Choix du dossier : première mesure
+
+`openai/gpt-oss-20b`, voyage-4-lite, juge exact, une passe, questions touchées seulement.
+
+| Question | Avant | Après | Constat |
+|---|---|---|---|
+| B6 (Intersport, hors dossier) | 0 (refusée) | 0,50 | 35 M€ juste, mais le dossier Go Sport n'est pas nommé |
+| B7 (URSSAF, hors dossier) | 0 (refusée) | 1,00 | les deux dossiers retenus, les deux montants donnés |
+| C15b (Orpea, hors dossier) | 0 (refusée) | 1,00 | abstention fixe, sans LLM ni indice de confiance |
+| C15 (Orpea, dans Camaïeu) | 0 | 1,00 | l'étiquette « dossier Camaïeu » suffit : plus d'attribution du passif de Camaïeu à Orpea |
+| B9 (total des loyers) | 0 | 0 | les 6 baux sont trouvés, mais l'avenant du lot 12 est ignoré : 734 700 au lieu de 720 300 |
+| A3b (contrôle, dans un dossier) | 1,00 | 1,00 | pas de régression |

@@ -1,4 +1,8 @@
-"""Recherche des passages d'un dossier."""
+"""Recherche des passages, cloisonnée à l'étude et, au besoin, à un ou plusieurs dossiers.
+
+La question est vectorisée une fois (`query_vector`) ; le même vecteur sert à noter les dossiers
+(`best_score_by_dossier`) puis à chercher les passages (`search_vector`).
+"""
 
 from dataclasses import dataclass
 
@@ -19,63 +23,92 @@ class Hit:
     type_piece: str
     page: int
     text: str
+    dossier_id: str = ""
+
+
+@dataclass(frozen=True)
+class QueryVector:
+    """Le vecteur de la question et le nom du vecteur Qdrant auquel il se compare."""
+
+    using: str
+    vector: list[float] | models.SparseVector
 
 
 class IndexMismatch(RuntimeError):
     """La base n'a pas été vectorisée avec le modèle d'embedding configuré."""
 
 
-def scope_filter(etude_id: str, dossier_id: str | None) -> models.Filter:
-    """Filtre de cloisonnement : toujours l'étude, et le dossier quand il est connu."""
+def scope_filter(etude_id: str, dossiers: str | list[str] | None) -> models.Filter:
+    """Filtre de cloisonnement : toujours l'étude, et le ou les dossiers quand ils sont connus."""
     conditions = [models.FieldCondition(key="etude_id", match=models.MatchValue(value=etude_id))]
-    if dossier_id:
+    if isinstance(dossiers, str) and dossiers:
+        match = models.MatchValue(value=dossiers)
+        conditions.append(models.FieldCondition(key="dossier_id", match=match))
+    elif isinstance(dossiers, list):
+        # Une liste vide ne doit rien trouver, pas élargir la recherche à toute l'étude.
         conditions.append(
-            models.FieldCondition(key="dossier_id", match=models.MatchValue(value=dossier_id))
+            models.FieldCondition(key="dossier_id", match=models.MatchAny(any=dossiers))
         )
     return models.Filter(must=conditions)
 
 
-def search(
-    query: str,
-    *,
-    etude_id: str,
-    dossier_id: str | None,
-    embedder: EmbeddingProvider | None,
-    limit: int,
-) -> list[Hit]:
-    """Recherche dense avec l'embedder configuré, lexicale sans embedder (mode stub)."""
-    settings = get_settings()
-    client = get_client()
-    if embedder is not None:
-        using = vector_name(embedder)
-        available = dense_vectors(client, settings.qdrant_collection)
-        if using not in available:
-            raise IndexMismatch(
-                f"la base vectorielle contient {available or 'aucun vecteur dense'}, "
-                f"pas « {using} » (EMBEDDING_PROVIDER, EMBEDDING_MODEL) : lancez make reindex"
-            )
-        [query_vector] = embedder.embed([query], input_type="query")
-    else:
+def query_vector(query: str, embedder: EmbeddingProvider | None) -> QueryVector:
+    """Vecteur dense avec l'embedder configuré, lexical sans embedder (mode stub)."""
+    if embedder is None:
         indices, values = sparse_vector(query)
-        using, query_vector = LEXICAL, models.SparseVector(indices=indices, values=values)
+        return QueryVector(LEXICAL, models.SparseVector(indices=indices, values=values))
+    using = vector_name(embedder)
+    available = dense_vectors(get_client(), get_settings().qdrant_collection)
+    if using not in available:
+        raise IndexMismatch(
+            f"la base vectorielle contient {available or 'aucun vecteur dense'}, "
+            f"pas « {using} » (EMBEDDING_PROVIDER, EMBEDDING_MODEL) : lancez make reindex"
+        )
+    [vector] = embedder.embed([query], input_type="query")
+    return QueryVector(using, vector)
 
-    response = client.query_points(
-        settings.qdrant_collection,
-        query=query_vector,
-        using=using,
-        query_filter=scope_filter(etude_id, dossier_id),
+
+def search_vector(
+    query: QueryVector, *, etude_id: str, dossiers: str | list[str] | None, limit: int
+) -> list[Hit]:
+    """Les `limit` passages les plus proches dans le périmètre donné."""
+    response = get_client().query_points(
+        get_settings().qdrant_collection,
+        query=query.vector,
+        using=query.using,
+        query_filter=scope_filter(etude_id, dossiers),
         limit=limit,
         with_payload=True,
     )
-    return [
-        Hit(
-            score=point.score,
-            document_id=point.payload["document_id"],
-            nom_fichier=point.payload["nom_fichier"],
-            type_piece=point.payload["type_piece"],
-            page=point.payload["page"],
-            text=point.payload["text"],
-        )
-        for point in response.points
-        if point.payload
-    ]
+    return [_hit(point.score, point.payload) for point in response.points if point.payload]
+
+
+def best_score_by_dossier(
+    query: QueryVector, *, etude_id: str, dossiers: list[str]
+) -> dict[str, float]:
+    """Note de chaque dossier : le score de son meilleur passage (une seule requête groupée)."""
+    if not dossiers:
+        return {}
+    response = get_client().query_points_groups(
+        get_settings().qdrant_collection,
+        group_by="dossier_id",
+        query=query.vector,
+        using=query.using,
+        query_filter=scope_filter(etude_id, dossiers),
+        limit=len(dossiers),
+        group_size=1,
+        with_payload=False,
+    )
+    return {str(group.id): group.hits[0].score for group in response.groups if group.hits}
+
+
+def _hit(score: float, payload: dict) -> Hit:
+    return Hit(
+        score=score,
+        document_id=payload["document_id"],
+        nom_fichier=payload["nom_fichier"],
+        type_piece=payload["type_piece"],
+        page=payload["page"],
+        text=payload["text"],
+        dossier_id=payload.get("dossier_id", ""),
+    )
