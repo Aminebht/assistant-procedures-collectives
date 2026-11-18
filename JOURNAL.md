@@ -504,15 +504,15 @@ les 47 PDF, les découpe avec le découpeur de l'indexation et compte ce qui cas
 d'information, sans vecteur ni base (8 secondes, aucun appel) : on peut itérer sur le découpage
 autant qu'il faut et ne réindexer qu'une fois.
 
-| Contrôle | Découpage d'origine | Sans filigrane | Coupé en fin de phrase | Tableaux entiers |
-|---|---|---|---|---|
-| Lignes de tableau coupées | 5 sur 164 | 5 | 5 | **0** |
-| Lignes de tableau sans leur en-tête | 15 sur 164 | 6 | 7 | **0** |
-| Coupures dans une phrase ou un mot | 14 sur 112 frontières | 12 sur 109 | **4 sur 104** | 3 sur 108 |
-| Passages sans titre de pièce ni de section | 51 sur 159 | 45 sur 156 | 41 sur 151 | 46 sur 155 |
-| Passages pollués par le filigrane | 87 sur 159 | **0** | 0 | 0 |
-| Mots perdus | 11 | **0** | 0 | 0 |
-| Pages avec une image (texte non lu) | 6 sur 65 | 6 | 6 | 6 |
+| Contrôle | Découpage d'origine | Sans filigrane | Coupé en fin de phrase | Tableaux entiers | Titres |
+|---|---|---|---|---|---|
+| Lignes de tableau coupées | 5 sur 164 | 5 | 5 | **0** | 0 |
+| Lignes de tableau sans leur en-tête | 15 sur 164 | 6 | 7 | **0** | 0 |
+| Coupures dans une phrase ou un mot | 14 sur 112 frontières | 12 sur 109 | **4 sur 104** | 3 sur 108 | 3 |
+| Passages sans titre de pièce ni de section | 51 sur 159 | 45 sur 156 | 41 sur 151 | 46 sur 155 | **0** |
+| Passages pollués par le filigrane | 87 sur 159 | **0** | 0 | 0 | 0 |
+| Mots perdus | 11 | **0** | 0 | 0 | 0 |
+| Pages avec une image (texte non lu) | 6 sur 65 | 6 | 6 | 6 | 6 |
 
 - **Le filigrane** était extrait avec le texte dans 87 passages sur 159 : lu par position, le
   texte en diagonale glissait ses lettres dans les lignes qu'il traverse (« 1 650test000 € ») et
@@ -533,6 +533,13 @@ autant qu'il faut et ne réindexer qu'une fois.
   coupé entre ses lignes, chaque morceau sous l'en-tête. Limite de la mesure : l'audit repère les
   tableaux comme le découpage (les traits de la page) ; un tableau sans traits lui échappe aux
   deux.
+- **Les titres** : une ligne en gras plus grande que le texte courant est un titre (15 pt la
+  pièce, 12 la section, 10,5 la sous-section). Chaque passage commence par son contexte, « Rapport
+  du mandataire judiciaire sur les offres de reprise › 3. Les offres reçues », sans répéter un
+  titre qui l'ouvre déjà ; le contexte passe d'une page à la suivante ; un titre n'est jamais
+  laissé en fin de passage, loin de son texte. Avec ce préfixe, l'audit des coupures lisait une
+  majuscule en tête de chaque passage et ne voyait plus les 3 phrases à cheval sur deux pages : il
+  juge maintenant la coupure sur le texte qui suit le contexte.
 - **Les pages avec une image** sont les tableaux d'amortissement scannés (A2b).
 - L'index livré n'est pas encore refait : il le sera une fois, le découpage terminé.
 
