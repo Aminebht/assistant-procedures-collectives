@@ -30,4 +30,17 @@ describe("AssistantDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Quitter l'assistant" }));
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
+
+  it("ferme complètement l'historique et le rouvre depuis la barre du haut", async () => {
+    render(<AssistantDialog dossier={null} open onOpenChange={() => {}} />);
+    await screen.findByRole("button", { name: /Quel prix pour Intersport/ });
+
+    fireEvent.click(screen.getByRole("button", { name: "Fermer l'historique" }));
+    expect(screen.getByRole("complementary", { hidden: true, name: "Historique des conversations" }).parentElement).toHaveClass("hidden");
+    expect(screen.queryByRole("separator", { name: "Redimensionner l'historique et la conversation" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Historique" }));
+    expect(screen.getByRole("complementary", { name: "Historique des conversations" }).parentElement).not.toHaveClass("hidden");
+    expect(screen.queryByRole("button", { name: "Historique" })).toBeNull();
+  });
 });

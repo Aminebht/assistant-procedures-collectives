@@ -1,4 +1,4 @@
-import { History, SquarePen } from "lucide-react";
+import { History, PanelLeftClose, SquarePen } from "lucide-react";
 import { api } from "@/api/endpoints";
 import { Spinner } from "@/components/ui/spinner";
 import { formatDateTime } from "@/lib/format";
@@ -17,24 +17,37 @@ export function HistoryPanel({
   version,
   onOpen,
   onNew,
+  onClose,
 }: {
   dossierId: string | null;
   currentId: string | null;
   version: number;
   onOpen: (chatId: string) => void;
   onNew: () => void;
+  /** Ferme complètement le panneau ; il se rouvre depuis la barre du haut. */
+  onClose: () => void;
 }) {
   const { data: conversations, loading, error } = useAsync(() => api.chats(dossierId), [dossierId, version]);
 
   return (
     <aside aria-label="Historique des conversations" className="flex h-full flex-col bg-muted/40">
-      <div className="p-2">
+      <div className="flex items-center gap-1 p-2">
         <button
           type="button"
           onClick={onNew}
-          className="flex w-full items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm hover:border-primary"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm hover:border-primary"
         >
-          <SquarePen className="h-4 w-4 text-primary" aria-hidden /> Nouvelle conversation
+          <SquarePen className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          <span className="truncate">Nouvelle conversation</span>
+        </button>
+        <button
+          type="button"
+          aria-label="Fermer l'historique"
+          title="Fermer l'historique"
+          onClick={onClose}
+          className="shrink-0 rounded-md p-2 text-muted-foreground hover:bg-muted"
+        >
+          <PanelLeftClose className="h-4 w-4" />
         </button>
       </div>
       <h2 className="flex items-center gap-2 px-4 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">

@@ -1,4 +1,4 @@
-import { ArrowLeft, HelpCircle, MessageSquare, Search, Send } from "lucide-react";
+import { ArrowLeft, HelpCircle, MessageSquare, PanelLeftOpen, Search, Send } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Dossier, Message } from "@/api/schemas";
 import { Badge } from "@/components/ui/badge";
@@ -81,11 +81,31 @@ export function AssistantDialog({
   );
 }
 
+const CLE_HISTORIQUE = "apc.assistant.historique.ouvert";
+
+/** L'historique est ouvert par défaut ; le choix de le fermer est retenu dans le navigateur. */
+function historiqueOuvertParDefaut(): boolean {
+  try {
+    return localStorage.getItem(CLE_HISTORIQUE) !== "non";
+  } catch {
+    return true;
+  }
+}
+
 function AssistantWorkspace({ dossier, onQuit }: { dossier: Dossier | null; onQuit: () => void }) {
   const { chatId, messages, waiting, error, ask, open, reset } = useAssistantChat(dossier?.id ?? null);
   const texts = wording(dossier);
   // Pièce ouverte à droite de la conversation ; refermée quand on change de conversation.
   const [piece, setPiece] = useState<PieceAOuvrir | null>(null);
+  const [historiqueOuvert, setHistoriqueOuvertBrut] = useState(historiqueOuvertParDefaut);
+  const setHistoriqueOuvert = (ouvert: boolean) => {
+    setHistoriqueOuvertBrut(ouvert);
+    try {
+      localStorage.setItem(CLE_HISTORIQUE, ouvert ? "oui" : "non");
+    } catch {
+      // Stockage indisponible : le choix vaut pour cette ouverture seulement.
+    }
+  };
   // L'historique se recharge quand une conversation est créée ou qu'une réponse arrive.
   const versionHistorique = messages.filter((m) => m.status !== "pending").length + (chatId ? 1 : 0);
 
@@ -99,6 +119,15 @@ function AssistantWorkspace({ dossier, onQuit }: { dossier: Dossier | null; onQu
         >
           <ArrowLeft className="h-4 w-4" aria-hidden /> Quitter l'assistant
         </button>
+        {!historiqueOuvert && (
+          <button
+            type="button"
+            onClick={() => setHistoriqueOuvert(true)}
+            className="flex items-center gap-1.5 rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <PanelLeftOpen className="h-4 w-4" aria-hidden /> Historique
+          </button>
+        )}
         <span className="h-5 w-px bg-border" aria-hidden />
         <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-secondary">
           <MessageSquare className="h-4 w-4 text-primary" aria-hidden />
@@ -114,6 +143,8 @@ function AssistantWorkspace({ dossier, onQuit }: { dossier: Dossier | null; onQu
           defaultRatio={0.2}
           min={0.12}
           max={0.35}
+          leftHidden={!historiqueOuvert}
+          onCollapse={() => setHistoriqueOuvert(false)}
           left={
             <HistoryPanel
               dossierId={dossier?.id ?? null}
@@ -127,6 +158,7 @@ function AssistantWorkspace({ dossier, onQuit }: { dossier: Dossier | null; onQu
                 setPiece(null);
                 reset();
               }}
+              onClose={() => setHistoriqueOuvert(false)}
             />
           }
           right={

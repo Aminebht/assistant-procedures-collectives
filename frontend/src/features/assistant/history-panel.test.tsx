@@ -25,7 +25,7 @@ describe("HistoryPanel", () => {
 
   it("liste les conversations du portefeuille et rouvre celle qu'on choisit", async () => {
     const onOpen = vi.fn();
-    render(<HistoryPanel dossierId={null} currentId="c1" version={0} onOpen={onOpen} onNew={() => {}} />);
+    render(<HistoryPanel dossierId={null} currentId="c1" version={0} onOpen={onOpen} onNew={() => {}} onClose={() => {}} />);
 
     fireEvent.click(await screen.findByRole("button", { name: /Quel prix pour Intersport/ }));
     expect(onOpen).toHaveBeenCalledWith("c2");
@@ -34,14 +34,14 @@ describe("HistoryPanel", () => {
   });
 
   it("demande les conversations du dossier ouvert", async () => {
-    render(<HistoryPanel dossierId="d1" currentId={null} version={0} onOpen={() => {}} onNew={() => {}} />);
+    render(<HistoryPanel dossierId="d1" currentId={null} version={0} onOpen={() => {}} onNew={() => {}} onClose={() => {}} />);
     await screen.findByRole("button", { name: /Intersport/ });
     expect(urls).toEqual(["/api/v1/chats?dossier_id=d1"]);
   });
 
   it("démarre une nouvelle conversation", async () => {
     const onNew = vi.fn();
-    render(<HistoryPanel dossierId={null} currentId="c1" version={0} onOpen={() => {}} onNew={onNew} />);
+    render(<HistoryPanel dossierId={null} currentId="c1" version={0} onOpen={() => {}} onNew={onNew} onClose={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Nouvelle conversation" }));
     expect(onNew).toHaveBeenCalled();
   });
