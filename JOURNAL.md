@@ -543,6 +543,35 @@ autant qu'il faut et ne réindexer qu'une fois.
 - **Les pages avec une image** sont les tableaux d'amortissement scannés (A2b).
 - L'index livré n'est pas encore refait : il le sera une fois, le découpage terminé.
 
+## 18/11 — OCR des pages scannées, derrière un interrupteur
+
+Six pages du corpus sont des images sans texte (tableaux d'amortissement, bilan) : rien n'en
+était indexé, d'où l'abstention de A2b. L'OCR se branche à un seul endroit, la lecture d'une page
+(`page_blocs`) : l'indexation et l'audit en profitent, et l'indice de vérification lit le texte
+des extraits, OCR compris.
+
+- **Interrupteur** `OCR_PROVIDER=aucun|gemini` dans `.env`, `aucun` par défaut ; `OCR_MODEL` vide
+  prend le modèle de Gemini comme LLM. Une interface `OcrProvider` : un OCR local ou un autre
+  fournisseur s'ajoute sans toucher au reste.
+- **Une image sans texte par-dessus** est rendue en PNG (200 dpi) et lue ; la consigne demande
+  une transcription fidèle, tableaux en lignes « cellule | cellule ». Le texte rentre dans le
+  découpage comme celui d'une page : un tableau lu par OCR garde son en-tête dans chaque morceau.
+- **Chaque passage lu par OCR le dit** : « Texte lu par OCR sur une image (page scannée) : à
+  vérifier sur la pièce. »
+- **Cache disque** (`.cache/ocr.sqlite`, clé : fournisseur, modèle, version de la consigne,
+  image) : une image n'est lue qu'une fois ; réindexer ou relancer l'audit ne rappelle pas
+  Gemini. Six appels en tout, environ une minute.
+
+Vérifié contre les données qui ont servi à générer les images : **516 montants et dates sur 516**
+lus à l'identique, aucun en trop. La ligne de A2b (« 9 | 15/01/2023 | 638 515,88 € | 44 229,29 €
+… ») est maintenant dans un passage, sous son en-tête. Audit : pages avec une image non lue 6 → 0
+(173 passages au lieu de 155).
+
+Limites : ces scans sont propres (tableaux générés, léger bruit) ; une vraie photocopie de
+travers, manuscrite ou tamponnée lira moins bien, d'où la mention « à vérifier » et la vérification
+chiffre à chiffre. Sur le palier gratuit, Google peut se servir des images envoyées : acceptable
+pour ce corpus fictif, pas pour de vraies pièces (palier payant sans réutilisation, ou OCR local).
+
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
 L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels
