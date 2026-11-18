@@ -1,5 +1,6 @@
 """Découpage du texte d'une page en passages de taille bornée."""
 
+import re
 from dataclasses import dataclass
 
 import pymupdf
@@ -15,28 +16,72 @@ class Passage:
 
 
 def chunk_text(text: str, max_chars: int = 700, overlap: int = 100) -> list[str]:
-    """Coupe sur les paragraphes ; un paragraphe trop long est coupé en fenêtres glissantes."""
+    """Regroupe les paragraphes en passages d'au plus `max_chars` caractères.
+
+    Un paragraphe trop long est coupé entre ses phrases ; une phrase trop longue, entre ses mots,
+    avec `overlap` caractères repris d'un morceau au suivant. Jamais au milieu d'un mot.
+    """
     paragraphs = [" ".join(p.split()) for p in text.split("\n\n")]
-    paragraphs = [p for p in paragraphs if p]
     chunks: list[str] = []
     current = ""
-    for paragraph in paragraphs:
-        if len(paragraph) > max_chars:
-            if current:
+    for paragraph in filter(None, paragraphs):
+        pieces = (
+            [paragraph] if len(paragraph) <= max_chars else _morceaux(paragraph, max_chars, overlap)
+        )
+        for k, piece in enumerate(pieces):
+            # Les phrases d'un même paragraphe restent sur une ligne ; un paragraphe en ouvre une.
+            candidate = f"{current}{' ' if k else chr(10)}{piece}" if current else piece
+            if len(candidate) > max_chars:
                 chunks.append(current)
-                current = ""
-            step = max_chars - overlap
-            chunks.extend(paragraph[i : i + max_chars] for i in range(0, len(paragraph), step))
-            continue
-        candidate = f"{current}\n{paragraph}" if current else paragraph
-        if len(candidate) > max_chars:
-            chunks.append(current)
-            current = paragraph
-        else:
-            current = candidate
+                current = piece
+            else:
+                current = candidate
     if current:
         chunks.append(current)
     return chunks
+
+
+# Fin de phrase : ponctuation finale, espace, puis majuscule, chiffre ou guillemet. Pas après une
+# abréviation (« art. L. 622-24 », « M. Martin », « n° 3 ») : le mot qui précède est vérifié.
+_FIN_DE_PHRASE = re.compile(r"[.!?…]\s+(?=[A-ZÀ-ÖØ-Ý0-9«(])")
+_ABREVIATIONS = {"art", "al", "cf", "mme", "mlle", "me", "mm", "p", "pp", "n°", "no", "etc", "ex"}
+
+
+def phrases(paragraph: str) -> list[str]:
+    morceaux, debut = [], 0
+    for fin in _FIN_DE_PHRASE.finditer(paragraph):
+        mot = paragraph[debut : fin.start()].rsplit(" ", 1)[-1]
+        if len(mot) <= 1 or mot.lower() in _ABREVIATIONS:
+            continue
+        morceaux.append(paragraph[debut : fin.start() + 1])
+        debut = fin.end()
+    morceaux.append(paragraph[debut:])
+    return [m for m in morceaux if m]
+
+
+def _morceaux(paragraph: str, max_chars: int, overlap: int) -> list[str]:
+    """Les phrases d'un paragraphe trop long ; une phrase trop longue, en fenêtres de mots."""
+    resultat: list[str] = []
+    for phrase in phrases(paragraph):
+        if len(phrase) <= max_chars:
+            resultat.append(phrase)
+            continue
+        fenetre: list[str] = []
+        # Un « mot » plus long qu'un passage (une adresse) est coupé en tranches, pas tronqué.
+        mots = (
+            m[i : i + max_chars] for m in phrase.split(" ") for i in range(0, len(m), max_chars)
+        )
+        for mot in mots:
+            if fenetre and len(" ".join([*fenetre, mot])) > max_chars:
+                resultat.append(" ".join(fenetre))
+                # Reprise des derniers mots, pour qu'une idée coupée se lise des deux côtés.
+                reprise: list[str] = []
+                while fenetre and len(" ".join([fenetre[-1], *reprise])) <= overlap:
+                    reprise.insert(0, fenetre.pop())
+                fenetre = reprise
+            fenetre.append(mot)
+        resultat.append(" ".join(fenetre))
+    return resultat
 
 
 def pdf_passages(path: str) -> list[Passage]:
