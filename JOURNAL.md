@@ -607,6 +607,30 @@ de petits passages de fin de bail (« Article 9 › Fait à Roubaix… ») se cl
 contexte. Dans les deux cas, une même pièce prend plusieurs places : piste suivante, limiter le
 nombre de passages d'une même pièce parmi les 8.
 
+## 18/11 — Seuils du choix du dossier, remesurés après la réindexation
+
+Les seuils du choix du dossier sont étalonnés sur les scores de l'index. Le contexte ajouté en
+tête des passages change ces scores : je les ai remesurés, sans LLM, sur les 23 questions posées
+hors dossier.
+
+| | Avant la réindexation | Après |
+|---|---|---|
+| Bonnes réponses, score le plus bas | 0,464 | 0,454 |
+| Question sans dossier (Orpea vu de l'étude A) | 0,343 | 0,347 |
+| Écart, un seul dossier attendu (le plus faible) | 0,104 | 0,042 (A5) |
+| Écart, deux dossiers attendus (B7) | 0,039 | 0,012 |
+
+- **Le plancher de 0,40 tient**, avec une marge d'environ 0,05 de chaque côté. B8 passe dessous
+  à raison : elle porte sur une indemnité qui n'existe pas dans les pièces.
+- **L'écart s'est resserré** : le contexte en tête des passages rapproche les scores des
+  dossiers. Posée depuis l'accueil, A5 garderait deux dossiers au lieu d'un.
+- **Je le garde à 0,07.** Un écart vers 0,03 séparerait encore A5 de B7, mais avec une marge
+  d'environ 0,01, réglée sur un seul exemple de question à deux dossiers. Et les erreurs n'ont pas
+  le même coût : garder un dossier de trop partage les 8 passages, en perdre un donne une réponse
+  à moitié.
+- **Limite** : un seul exemple de question à deux dossiers ne suffit pas pour étalonner l'écart ;
+  il faudrait d'abord ajouter des questions de ce type.
+
 ## Pistes pour la suite : vérifier l'ancrage des réponses
 
 L'indice actuel ne contrôle que les montants et les dates : une réponse sans chiffre (« quels
