@@ -25,7 +25,14 @@ from app.tools.data import (
 from app.tools.registry import Tool, register
 
 TYPE = "donnees_structurees"
-NATURES = {"privilegiee": "privilégiée", "chirographaire": "chirographaire", "nantie": "nantie"}
+# « nantie » : une créance garantie par un nantissement est aussi déclarée à titre privilégié
+# (déclaration de la Banque Lys & Deûle) ; le libellé le dit, pour qu'une question sur le passif
+# privilégié ne l'oublie pas.
+NATURES = {
+    "privilegiee": "privilégiée",
+    "chirographaire": "chirographaire",
+    "nantie": "nantie (garantie par un nantissement, déclarée à titre privilégié)",
+}
 
 
 def eur(montant: Decimal) -> str:
@@ -74,7 +81,62 @@ def extraits_creances(etude_id: str, dossier_id: str) -> list[Hit]:
         f"vérification du passif), calculé : {eur(total)}"
     )
     pieces = [(c.document_id, c.nom_fichier) for c in creances]
-    return [*lignes, _extrait(dossier_id, texte, pieces)]
+    return [
+        *lignes,
+        _extrait(dossier_id, texte, pieces),
+        *_totaux_par_nature(dossier_id, creances),
+        *_principaux_creanciers(dossier_id, creances),
+    ]
+
+
+def _totaux_par_nature(dossier_id: str, creances: list[Creance]) -> list[Hit]:
+    """Un total par nature (privilégiée, chirographaire, nantie) : l'ordre de paiement des
+    créanciers en dépend. Rien si toutes les créances ont la même nature (le total suffit)."""
+    par_nature: dict[str, list[Creance]] = {}
+    for c in creances:
+        par_nature.setdefault(c.nature, []).append(c)
+    if len(par_nature) < 2:
+        return []
+    return [
+        _extrait(
+            dossier_id,
+            f"Total des montants déclarés de nature {NATURES.get(nature, nature)} "
+            f"({len(groupe)} déclaration{'s' if len(groupe) > 1 else ''}, avant vérification "
+            f"du passif), calculé : {eur(sum((c.montant_declare for c in groupe), Decimal(0)))}",
+            [(c.document_id or "", c.nom_fichier or "") for c in groupe],
+        )
+        for nature, groupe in sorted(par_nature.items())
+    ]
+
+
+def _principaux_creanciers(dossier_id: str, creances: list[Creance], nombre: int = 3) -> list[Hit]:
+    """Les principaux créanciers par montant déclaré, déclarations d'un même créancier
+    additionnées (une déclaration complémentaire s'ajoute à la première). Rien quand il y a au
+    plus `nombre` créanciers : la liste les donne déjà tous."""
+    par_creancier: dict[str, list[Creance]] = {}
+    for c in creances:
+        par_creancier.setdefault(c.creancier, []).append(c)
+    if len(par_creancier) <= nombre:
+        return []
+    totaux = sorted(
+        (
+            (sum((c.montant_declare for c in g), Decimal(0)), nom, g)
+            for nom, g in par_creancier.items()
+        ),
+        key=lambda t: t[0],
+        reverse=True,
+    )[:nombre]
+    rangs = " ; ".join(
+        f"{rang}. {nom} : {eur(montant)}"
+        + (f" ({len(groupe)} déclarations additionnées)" if len(groupe) > 1 else "")
+        for rang, (montant, nom, groupe) in enumerate(totaux, start=1)
+    )
+    pieces = [(c.document_id or "", c.nom_fichier or "") for _, _, g in totaux for c in g]
+    texte = (
+        f"Principaux créanciers par montant déclaré (sur {len(par_creancier)} créanciers, avant "
+        f"vérification du passif), calculé : {rangs}"
+    )
+    return [_extrait(dossier_id, texte, pieces)]
 
 
 def _texte_bail(b: Bail) -> str:
@@ -169,6 +231,7 @@ _outil(
     "lister_creances",
     "creances",
     "Créances déclarées dans un dossier : créancier, nature, montant déclaré, date de "
-    "déclaration, et total des montants déclarés (avant vérification du passif).",
+    "déclaration ; total des montants déclarés, total par nature (privilégiée, chirographaire, "
+    "nantie) et principaux créanciers (avant vérification du passif).",
     extraits_creances,
 )

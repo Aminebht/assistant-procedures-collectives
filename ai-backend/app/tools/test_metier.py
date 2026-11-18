@@ -43,3 +43,47 @@ def test_citing_a_total_makes_all_its_pieces_sources(monkeypatch):
     c = citer("Total : 270 000,00 € (Extrait 3).", extraits)
     assert [s.document_id for s in c.sources] == ["d3", "d12", "av12"]
     assert c.texte == "Total : 270 000,00 € [1][2][3]."
+
+
+def creance(creancier: str, nature: str, montant: str, doc: str):
+    from app.tools.data import Creance
+
+    return Creance(
+        creancier=creancier, nature=nature, montant_declare=Decimal(montant),
+        date_declaration=date(2022, 9, 22), document_id=doc, nom_fichier=f"{doc}.pdf",
+    )  # fmt: skip
+
+
+CREANCES = [
+    creance("URSSAF", "privilegiee", "1284516.40", "u1"),
+    creance("URSSAF", "chirographaire", "96233.15", "u2"),
+    creance("Banque", "nantie", "7971313.65", "b"),
+    creance("Textiles", "chirographaire", "2361045.90", "t"),
+    creance("Arcades", "chirographaire", "412870.00", "a"),
+]
+
+
+def test_claims_give_a_total_per_nature_from_its_own_pieces(monkeypatch):
+    monkeypatch.setattr(metier, "list_creances", lambda e, d: CREANCES)
+    monkeypatch.setattr(metier, "has_piece_type", lambda e, d, t: False)
+    natures = [h for h in metier.extraits_creances("e", "c") if "de nature" in h.text]
+    chiro = next(h for h in natures if "chirographaire" in h.text)
+    assert "(3 déclarations" in chiro.text
+    assert "2 870 149,05 €" in chiro.text
+    assert {chiro.document_id, *(d for d, _ in chiro.autres_pieces)} == {"u2", "t", "a"}
+    assert len(natures) == 3
+
+
+def test_top_creditors_add_up_a_creditor_s_declarations(monkeypatch):
+    monkeypatch.setattr(metier, "list_creances", lambda e, d: CREANCES)
+    monkeypatch.setattr(metier, "has_piece_type", lambda e, d, t: False)
+    [top] = [h for h in metier.extraits_creances("e", "c") if "Principaux" in h.text]
+    assert "1. Banque : 7 971 313,65 €" in top.text
+    assert "3. URSSAF : 1 380 749,55 € (2 déclarations additionnées)" in top.text
+    assert "Arcades" not in top.text
+
+
+def test_no_ranking_when_the_list_already_gives_every_creditor(monkeypatch):
+    monkeypatch.setattr(metier, "list_creances", lambda e, d: CREANCES[2:])
+    monkeypatch.setattr(metier, "has_piece_type", lambda e, d, t: False)
+    assert not [h for h in metier.extraits_creances("e", "c") if "Principaux" in h.text]

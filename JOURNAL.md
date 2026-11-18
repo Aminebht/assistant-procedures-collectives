@@ -296,3 +296,34 @@ Mesure (`openai/gpt-oss-20b`, voyage-4-lite, juge exact) :
 
 Interrupteur : `LLM_TOOLS=false` dans `.env` pour répondre sans outil. Le stub et Gemini ne
 choisissent pas d'outils : ils répondent avec les seuls extraits.
+
+## 18/11 — Passif déclaré : total par nature et principaux créanciers
+
+Pas d'outils génériques (somme, max, moyenne sur une colonne) : `somme(baux.loyer_annuel_ht)`
+donne 734 700 €, faux, parce que la colonne porte le loyer initial et pas l'avenant. Les
+agrégats utiles à un AJ sont ajoutés **dans** `lister_creances`, avec la règle métier fixée par
+le code :
+
+- **total par nature** (privilégiée, chirographaire, nantie), chacun rattaché à ses propres
+  pièces : l'ordre de paiement des créanciers en dépend ;
+- **principaux créanciers** (trois), les déclarations d'un même créancier additionnées
+  (URSSAF : 1 284 516,40 + 96 233,15 = 1 380 749,55 €) ; rien quand la liste les donne déjà tous.
+
+**Confrontation aux pièces, encore.** Les natures de la table correspondent aux déclarations,
+mais la Banque Lys & Deûle déclare « à titre privilégié (créance assortie d'un nantissement) »
+quand la table la range en « nantie », à part des « privilégiées ». Une question sur le passif
+privilégié oublierait ses 7,97 M€. Le libellé le dit maintenant : « nantie (garantie par un
+nantissement, déclarée à titre privilégié) ».
+
+Jeu de questions métier, `eval/metier.yaml` (`make eval SET=eval/metier.yaml`), montants et
+natures vérifiés dans les déclarations. Mesure (`openai/gpt-oss-20b`, juge exact) :
+
+| Question | Justesse | Commentaire |
+|---|---|---|
+| M1 (principaux créanciers de Camaïeu) | 1,00 | ordre, montants, URSSAF additionnée, 4 bonnes sources |
+| M2 (créances de Go Sport par nature) | 0,67 | totaux par nature justes, total général omis |
+| B7, C11 (contrôles) | 1,00 | pas de régression |
+
+Au passage : gpt-oss écrit les intervalles de citations avec un tiret insécable (« Extraits
+9‑13 ») ; la lecture des citations ne les reconnaissait pas et laissait « [5]‑13 » dans le
+texte. Corrigé.

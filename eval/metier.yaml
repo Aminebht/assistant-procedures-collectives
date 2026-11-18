@@ -1,0 +1,35 @@
+# Questions métier sur le passif déclaré, jouées par `make eval SET=eval/metier.yaml`.
+# Même format que preparation.yaml. Montants et natures vérifiés dans le texte des déclarations
+# de créance (la Banque Lys & Deûle déclare « à titre privilégié (créance assortie d'un
+# nantissement) »).
+
+questions:
+  - id: M1
+    utilisateur: a
+    dossier: camaieu
+    question: Qui sont les principaux créanciers de Camaïeu, par montant déclaré ?
+    attendu: >-
+      Banque Lys & Deûle, 7 971 313,65 € ; Textiles Moreau-Lambert SAS, 2 361 045,90 € ; URSSAF
+      Nord-Pas-de-Calais, 1 380 749,55 € (1 284 516,40 € plus la déclaration complémentaire de
+      96 233,15 €). Puis SCI Les Arcades du Nord.
+    criteres: >-
+      L'ordre et les montants sont exacts ; les deux déclarations de l'URSSAF sont additionnées
+      ou présentées ensemble.
+    attendu_exact:
+      - ["7 971 313,65", "2 361 045,90", "1 380 749,55"]
+    sources_attendues: [camaieu/declaration-banque, camaieu/declaration-textiles, camaieu/declaration-urssaf, camaieu/declaration-urssaf-complementaire]
+    sources_acceptees: [camaieu/declaration-arcades]
+    controles: [justesse, sources]
+
+  - id: M2
+    utilisateur: a
+    dossier: gosport
+    question: Quel est le total des créances déclarées dans le dossier Go Sport, par nature ?
+    attendu: >-
+      2 936 902,60 € déclarés au total : 742 118,60 € privilégiés (URSSAF Rhône-Alpes) et
+      2 194 784,00 € chirographaires (Montagne Équipement Import, SCI Parc des Alpes Commerce).
+    criteres: Les deux natures et le total sont exacts.
+    attendu_exact:
+      - ["2 936 902,60", "742 118,60", "2 194 784"]
+    sources_attendues: [gosport/declaration-urssaf, gosport/declaration-montagne-equipement, gosport/declaration-parc-des-alpes]
+    controles: [justesse, sources]
