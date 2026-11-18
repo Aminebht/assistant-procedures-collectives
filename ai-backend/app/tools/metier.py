@@ -14,17 +14,29 @@ from decimal import Decimal
 
 from app.retrieval.search import Hit
 from app.tools.data import (
+    PROCEDURES,
+    TYPES_PIECE,
     Bail,
     Creance,
+    DeclarationPortefeuille,
     Pret,
+    dossiers_without_piece,
     has_piece_type,
+    late_declarations,
     list_baux,
     list_creances,
     list_prets,
+    portfolio_claims,
+    portfolio_dossiers,
 )
 from app.tools.registry import Tool, register
 
 TYPE = "donnees_structurees"
+# Données tirées de la plateforme et non d'une pièce (liste des dossiers, pièces manquantes) :
+# citables, mais sans pièce à afficher comme source.
+TYPE_PLATEFORME = "donnees_plateforme"
+# Au-delà, un outil de portefeuille résume au lieu de lister : l'invite reste bornée.
+PLAFOND_LIGNES = 50
 # « nantie » : une créance garantie par un nantissement est aussi déclarée à titre privilégié
 # (déclaration de la Banque Lys & Deûle) ; le libellé le dit, pour qu'une question sur le passif
 # privilégié ne l'oublie pas.
@@ -234,4 +246,223 @@ _outil(
     "déclaration ; total des montants déclarés, total par nature (privilégiée, chirographaire, "
     "nantie) et principaux créanciers (avant vérification du passif).",
     extraits_creances,
+)
+
+
+# ---------------------------------------------------------------------------------------------
+# Outils de portefeuille : tous les dossiers actifs de l'étude, sans choix de dossier.
+
+LIBELLES_PROCEDURES = {
+    "sauvegarde": "sauvegarde",
+    "sauvegarde_acceleree": "sauvegarde accélérée",
+    "redressement_judiciaire": "redressement judiciaire",
+    "liquidation_judiciaire": "liquidation judiciaire",
+    "plan_de_cession": "plan de cession",
+}
+LIBELLES_TYPES = {
+    "annonce_bodacc": "annonce BODACC",
+    "jugement": "jugement",
+    "requete": "requête",
+    "comptes_annuels": "comptes annuels",
+    "bail": "bail",
+    "avenant": "avenant",
+    "contrat_de_pret": "contrat de prêt",
+    "tableau_amortissement": "tableau d'amortissement",
+    "declaration_de_creance": "déclaration de créance",
+    "etat_du_passif": "état du passif",
+    "offre_de_reprise": "offre de reprise",
+    "rapport": "rapport",
+    "compte_rendu": "compte rendu",
+    "communique": "communiqué",
+}
+
+
+def extraits_creances_portefeuille(
+    etude_id: str,
+    creancier: str | None = None,
+    nature: str | None = None,
+    montant_min: Decimal | None = None,
+) -> list[Hit]:
+    """Chaque déclaration de créance du portefeuille (filtrée au besoin), rattachée à sa pièce,
+    puis un total par dossier ; au-delà de PLAFOND_LIGNES déclarations, les totaux seuls."""
+    lignes = portfolio_claims(etude_id, creancier, nature, montant_min)
+    lignes = [ligne for ligne in lignes if ligne.document_id]
+    if not lignes:
+        return []
+    par_dossier: dict[str, list[DeclarationPortefeuille]] = {}
+    for ligne in lignes:
+        par_dossier.setdefault(ligne.dossier_id, []).append(ligne)
+    extraits = []
+    detail = len(lignes) <= PLAFOND_LIGNES
+    for dossier_id, groupe in par_dossier.items():
+        nuance = ""
+        if has_piece_type(etude_id, dossier_id, "etat_du_passif"):
+            nuance = " (un état du passif figure au dossier : le montant admis peut différer)"
+        if detail:
+            extraits += [
+                _extrait(
+                    dossier_id,
+                    f"Créance déclarée par {g.creancier} — nature : "
+                    f"{NATURES.get(g.nature, g.nature)} — montant déclaré "
+                    f"{eur(g.montant_declare)} — déclarée le {jour(g.date_declaration)}{nuance}",
+                    [(g.document_id or "", g.nom_fichier or "")],
+                )
+                for g in groupe
+            ]
+        total = sum((g.montant_declare for g in groupe), Decimal(0))
+        par_nature: dict[str, Decimal] = {}
+        for g in groupe:
+            par_nature[g.nature] = par_nature.get(g.nature, Decimal(0)) + g.montant_declare
+        natures = " ; ".join(f"{NATURES.get(n, n)} {eur(m)}" for n, m in sorted(par_nature.items()))
+        extraits.append(
+            _extrait(
+                dossier_id,
+                f"Total des montants déclarés du dossier {groupe[0].dossier} ({len(groupe)} "
+                f"déclaration{'s' if len(groupe) > 1 else ''}, avant vérification du passif), "
+                f"calculé : {eur(total)} — par nature : {natures}",
+                [(g.document_id or "", g.nom_fichier or "") for g in groupe],
+            )
+        )
+    return extraits
+
+
+def extraits_dossiers_portefeuille(
+    etude_id: str, procedure: str | None = None, tribunal: str | None = None
+) -> list[Hit]:
+    """Un extrait de plateforme par dossier actif : procédure, tribunal, dates, pièces."""
+    dossiers = portfolio_dossiers(etude_id)
+    if procedure:
+        dossiers = [d for d in dossiers if d.procedure == procedure]
+    if tribunal:
+        dossiers = [d for d in dossiers if tribunal.lower() in d.tribunal.lower()]
+    extraits = []
+    for d in dossiers[:PLAFOND_LIGNES]:
+        publication = (
+            f", publication au BODACC le {jour(d.date_publication_bodacc)}"
+            if d.date_publication_bodacc
+            else ""
+        )
+        extraits.append(
+            _extrait_plateforme(
+                d.id,
+                f"Dossier {d.nom} — débiteur {d.debiteur} — procédure : "
+                f"{LIBELLES_PROCEDURES.get(d.procedure, d.procedure)} — {d.tribunal} — "
+                f"ouverture le {jour(d.date_ouverture)}{publication} — {d.nb_pieces} pièces",
+            )
+        )
+    if len(dossiers) > PLAFOND_LIGNES:
+        extraits.append(
+            _extrait_plateforme("", f"Et {len(dossiers) - PLAFOND_LIGNES} autres dossiers.")
+        )
+    return extraits
+
+
+def extraits_declarations_tardives(etude_id: str) -> list[Hit]:
+    """Les déclarations faites après le délai de droit commun, chacune rattachée à sa pièce ;
+    s'il n'y en a aucune, un extrait de plateforme le dit."""
+    tardives = [t for t in late_declarations(etude_id) if t.document_id]
+    if not tardives:
+        return [
+            _extrait_plateforme(
+                "",
+                "Aucune déclaration de créance du portefeuille n'est postérieure au délai de "
+                "droit commun (deux mois après la publication au BODACC du jugement "
+                "d'ouverture).",
+            )
+        ]
+    return [
+        _extrait(
+            t.dossier_id,
+            f"Déclaration de {t.creancier} ({eur(t.montant_declare)}) faite le "
+            f"{jour(t.date_declaration)}, après le délai de droit commun : jugement publié au "
+            f"BODACC le {jour(t.date_publication_bodacc)}, délai jusqu'au "
+            f"{jour(t.date_limite)}. À vérifier (créancier à l'étranger, relevé de forclusion…).",
+            [(t.document_id or "", t.nom_fichier or "")],
+        )
+        for t in tardives[:PLAFOND_LIGNES]
+    ]
+
+
+def extraits_pieces_manquantes(etude_id: str, type_piece: str) -> list[Hit]:
+    """Les dossiers actifs sans aucune pièce du type demandé (extraits de plateforme)."""
+    if type_piece not in TYPES_PIECE:
+        return []
+    libelle = LIBELLES_TYPES.get(type_piece, type_piece)
+    manquants = dossiers_without_piece(etude_id, type_piece)
+    if not manquants:
+        return [
+            _extrait_plateforme(
+                "", f"Tous les dossiers du portefeuille ont au moins une pièce « {libelle} »."
+            )
+        ]
+    return [
+        _extrait_plateforme(d.id, f"Dossier {d.nom} : aucune pièce « {libelle} » au dossier.")
+        for d in manquants[:PLAFOND_LIGNES]
+    ]
+
+
+def _extrait_plateforme(dossier_id: str, texte: str) -> Hit:
+    """Un extrait tiré de la plateforme, sans pièce : citable, jamais affiché comme source."""
+    return Hit(
+        score=1.0,
+        document_id="",
+        nom_fichier="",
+        type_piece=TYPE_PLATEFORME,
+        page=1,
+        text=texte,
+        dossier_id=dossier_id,
+    )
+
+
+# Outils de portefeuille : nom → schéma JSON des filtres (jamais l'étude ni un dossier).
+PORTEFEUILLE: dict[str, dict] = {}
+
+
+def _outil_portefeuille(
+    nom: str, description: str, filtres: dict, run: Callable[..., list[Hit]]
+) -> None:
+    schema = {"type": "object", "properties": filtres}
+    requis = [k for k, v in filtres.items() if v.pop("requis", False)]
+    if requis:
+        schema["required"] = requis
+    PORTEFEUILLE[nom] = schema
+    register(Tool(name=nom, description=description, parameters=schema, run=run))
+
+
+_outil_portefeuille(
+    "creances_du_portefeuille",
+    "Créances déclarées dans TOUS les dossiers du portefeuille, dossier par dossier : chaque "
+    "déclaration (créancier, nature, montant, date) et le total par dossier et par nature. "
+    "Filtres facultatifs : un créancier, une nature, un montant minimum.",
+    {
+        "creancier": {"type": "string", "description": "nom ou partie du nom du créancier"},
+        "nature": {"type": "string", "enum": ["privilegiee", "chirographaire", "nantie"]},
+        "montant_min": {"type": "number", "description": "montant déclaré minimum, en euros"},
+    },
+    extraits_creances_portefeuille,
+)
+_outil_portefeuille(
+    "dossiers_du_portefeuille",
+    "Liste des dossiers actifs du portefeuille : débiteur, procédure, tribunal, dates "
+    "d'ouverture et de publication au BODACC, nombre de pièces. Filtres facultatifs : une "
+    "procédure, un tribunal.",
+    {
+        "procedure": {"type": "string", "enum": list(PROCEDURES)},
+        "tribunal": {"type": "string", "description": "nom ou partie du nom du tribunal"},
+    },
+    extraits_dossiers_portefeuille,
+)
+_outil_portefeuille(
+    "declarations_hors_delai",
+    "Contrôle du portefeuille : les déclarations de créance faites après le délai de droit "
+    "commun (deux mois après la publication au BODACC du jugement d'ouverture).",
+    {},
+    extraits_declarations_tardives,
+)
+_outil_portefeuille(
+    "pieces_manquantes",
+    "Contrôle du portefeuille : les dossiers qui n'ont aucune pièce d'un type donné (par "
+    "exemple aucun état du passif, aucuns comptes annuels).",
+    {"type_piece": {"type": "string", "enum": list(TYPES_PIECE), "requis": True}},
+    extraits_pieces_manquantes,
 )

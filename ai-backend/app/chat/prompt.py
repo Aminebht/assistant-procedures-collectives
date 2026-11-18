@@ -3,6 +3,7 @@
 from app.retrieval.search import Hit
 from app.tools.data import Dossier
 from app.tools.metier import TYPE as DONNEES_STRUCTUREES
+from app.tools.metier import TYPE_PLATEFORME
 
 SYSTEM_PROMPT = """Tu es un assistant pour des professionnels des procédures collectives.
 Tu réponds en français, de façon précise et concise, en Markdown.
@@ -115,6 +116,8 @@ def _origine(hit: Hit, noms: dict[str, str]) -> str:
     dossier = noms.get(hit.dossier_id)
     if hit.type_piece == DONNEES_STRUCTUREES:
         source = "données structurées, calculées depuis les pièces"
+    elif hit.type_piece == TYPE_PLATEFORME:
+        source = "données de la plateforme (pas une pièce)"
     else:
         source = f"{hit.nom_fichier}, p. {hit.page}"
     return f"dossier {dossier} — {source}" if dossier else source

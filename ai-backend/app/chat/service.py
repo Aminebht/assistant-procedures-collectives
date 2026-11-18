@@ -218,6 +218,8 @@ def group_sources(hits: list[Hit]) -> list[Source]:
     pages: dict[str, set[int]] = {}
     names: dict[str, str] = {}
     for hit in hits:
+        if not hit.document_id:
+            continue  # données de la plateforme : pas une pièce
         pages.setdefault(hit.document_id, set()).add(hit.page)
         names[hit.document_id] = hit.nom_fichier
     return [

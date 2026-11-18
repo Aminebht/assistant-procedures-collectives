@@ -87,3 +87,61 @@ def test_no_ranking_when_the_list_already_gives_every_creditor(monkeypatch):
     monkeypatch.setattr(metier, "list_creances", lambda e, d: CREANCES[2:])
     monkeypatch.setattr(metier, "has_piece_type", lambda e, d, t: False)
     assert not [h for h in metier.extraits_creances("e", "c") if "Principaux" in h.text]
+
+
+def declaration(dossier: str, creancier: str, nature: str, montant: str, doc: str):
+    from app.tools.data import DeclarationPortefeuille
+
+    return DeclarationPortefeuille(
+        dossier_id=dossier, dossier=dossier.title(), creancier=creancier, nature=nature,
+        montant_declare=Decimal(montant), date_declaration=date(2022, 9, 22),
+        document_id=doc, nom_fichier=f"{doc}.pdf",
+    )  # fmt: skip
+
+
+def test_portfolio_claims_list_each_declaration_then_a_total_per_dossier(monkeypatch):
+    lignes = [
+        declaration("c", "URSSAF Nord", "privilegiee", "1284516.40", "u1"),
+        declaration("c", "URSSAF Nord", "chirographaire", "96233.15", "u2"),
+        declaration("g", "URSSAF Rhône", "privilegiee", "742118.60", "u3"),
+    ]
+    monkeypatch.setattr(metier, "portfolio_claims", lambda e, c, n, m: lignes)
+    monkeypatch.setattr(metier, "has_piece_type", lambda e, d, t: False)
+    extraits = metier.extraits_creances_portefeuille("e", creancier="urssaf")
+    textes = [h.text for h in extraits]
+    assert any("1 284 516,40 €" in t for t in textes)  # chaque déclaration, pas seulement le total
+    total_c = next(h for h in extraits if "dossier C (2 déclarations" in h.text)
+    assert "1 380 749,55 €" in total_c.text
+    assert {total_c.document_id, *(d for d, _ in total_c.autres_pieces)} == {"u1", "u2"}
+    assert [h.dossier_id for h in extraits] == ["c", "c", "c", "g", "g"]
+
+
+def test_beyond_the_cap_only_totals_are_given(monkeypatch):
+    lignes = [
+        declaration("c", f"Créancier {i}", "chirographaire", "1000", f"d{i}") for i in range(60)
+    ]
+    monkeypatch.setattr(metier, "portfolio_claims", lambda e, c, n, m: lignes)
+    monkeypatch.setattr(metier, "has_piece_type", lambda e, d, t: False)
+    extraits = metier.extraits_creances_portefeuille("e")
+    assert len(extraits) == 1
+    assert "60 déclarations" in extraits[0].text
+
+
+def test_platform_data_is_cited_but_never_a_source():
+    from app.chat.citations import citer
+    from app.chat.service import group_sources
+
+    plateforme = metier._extrait_plateforme(
+        "c", "Dossier Camaïeu : aucune pièce « état du passif »."
+    )
+    piece = metier._extrait("c", "Créance URSSAF", [("u1", "urssaf.pdf")])
+    c = citer("Pas d'état du passif (Extrait 1). URSSAF (Extrait 2).", [plateforme, piece])
+    assert [s.document_id for s in c.sources] == ["u1"]
+    assert c.texte == "Pas d'état du passif (données de la plateforme). URSSAF [1]."
+    assert plateforme in c.extraits
+    assert group_sources([plateforme, piece])[0].document_id == "u1"
+    assert len(group_sources([plateforme])) == 0
+
+
+def test_missing_pieces_rejects_an_unknown_type():
+    assert metier.extraits_pieces_manquantes("e", "pas un type") == []

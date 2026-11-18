@@ -50,6 +50,7 @@ def citer(reponse: str, hits: list[Hit]) -> Citations:
     noms: dict[str, str] = {}
     pages: dict[str, set[int]] = {}
     cites: set[int] = set()
+    plateforme: list[int] = []
 
     def remplacer(match: re.Match[str]) -> str:
         numeros = []
@@ -62,11 +63,16 @@ def citer(reponse: str, hits: list[Hit]) -> Citations:
                 (hit.document_id, hit.nom_fichier),
                 *hit.autres_pieces,
             ):
+                if not document_id:
+                    plateforme.append(rang)  # données de la plateforme : citées, sans pièce
+                    continue
                 noms.setdefault(document_id, nom_fichier)
                 renvoi = renvois.setdefault(document_id, len(renvois) + 1)
                 pages.setdefault(document_id, set()).add(hit.page)
                 if renvoi not in numeros:
                     numeros.append(renvoi)
+        if not numeros and plateforme and any(r in plateforme for r in _rangs(match["numeros"])):
+            return "(données de la plateforme)"
         if not numeros:
             return match[0]
         texte = "".join(f"[{n}]" for n in numeros)
