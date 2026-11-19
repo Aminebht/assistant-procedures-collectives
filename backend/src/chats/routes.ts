@@ -24,7 +24,7 @@ const listChatsQuery = z.object({ dossier_id: z.string().uuid().optional() });
 /** Au plus autant de conversations dans l'historique : les plus récentes d'abord. */
 const HISTORY_LIMIT = 50;
 
-const MESSAGE_COLUMNS = 'id, role, content, status, confidence, sources, created_at';
+const MESSAGE_COLUMNS = 'id, role, content, status, confidence, sources, verification, created_at';
 
 interface ChatRow {
   id: string;
@@ -57,9 +57,16 @@ export function chatsRouter(db: Db, ai: AiClient, logger: Logger, aiTimeoutMs = 
     try {
       const result = await ai.answer({ question, etude_id: etudeId, dossier_id: dossierId });
       await db.query(
-        `update messages set content = $2, status = 'done', confidence = $3, sources = $4::jsonb
+        `update messages set content = $2, status = 'done', confidence = $3, sources = $4::jsonb,
+           verification = $5::jsonb
          where id = $1 and status = 'pending'`,
-        [messageId, result.answer, result.confidence, JSON.stringify(result.sources)],
+        [
+          messageId,
+          result.answer,
+          result.confidence,
+          JSON.stringify(result.sources),
+          result.verification ? JSON.stringify(result.verification) : null,
+        ],
       );
     } catch (err) {
       logger.error({ err, messageId }, 'échec de la réponse de l’assistant');

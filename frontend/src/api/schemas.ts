@@ -102,6 +102,24 @@ export const sourceSchema = z.object({
 });
 export type Source = z.infer<typeof sourceSchema>;
 
+/** Jugement d'une affirmation de la réponse par le second LLM, contre les extraits cités. */
+export const affirmationSchema = z.object({
+  texte: z.string(),
+  /** Numéros des sources [n] qui la concernent. */
+  renvois: z.array(z.number()),
+  verdict: z.enum(["confirmee", "contredite", "non_trouvee"]),
+  explication: z.string(),
+});
+export type Affirmation = z.infer<typeof affirmationSchema>;
+
+export const verificationSchema = z.object({
+  affirmations: z.array(affirmationSchema),
+  appuyees: z.number(),
+  total: z.number(),
+  modele: z.string(),
+});
+export type Verification = z.infer<typeof verificationSchema>;
+
 export const messageSchema = z.object({
   id: z.string(),
   role: z.enum(["user", "assistant"]),
@@ -109,6 +127,8 @@ export const messageSchema = z.object({
   status: z.enum(["pending", "done", "error"]),
   confidence: z.number().nullable(),
   sources: z.array(sourceSchema),
+  /** null : pas de second LLM vérificateur (désactivé, en panne, ou rien à vérifier). */
+  verification: verificationSchema.nullish(),
   created_at: z.string(),
 });
 export type Message = z.infer<typeof messageSchema>;

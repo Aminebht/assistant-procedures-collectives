@@ -6,6 +6,7 @@ import type { PieceAOuvrir } from "@/features/documents/piece-preview";
 import { Spinner } from "@/components/ui/spinner";
 import { ConfidenceBar } from "./confidence-bar";
 import { SourcesList } from "./sources-list";
+import { VerificationPanel } from "./verification-panel";
 
 export function AnswerCard({ message, onOpenSource }: { message: Message; onOpenSource: (piece: PieceAOuvrir) => void }) {
   return (
@@ -37,7 +38,16 @@ export function AnswerCard({ message, onOpenSource }: { message: Message; onOpen
           <div className="prose-answer text-sm leading-relaxed [&_li]:ml-5 [&_ol]:list-decimal [&_p]:my-2 [&_table]:my-2 [&_table]:border-collapse [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1 [&_th]:border [&_th]:border-border [&_th]:bg-muted [&_th]:px-2 [&_th]:py-1 [&_ul]:list-disc">
             <ReactMarkdown remarkPlugins={[remarkGfm]}>{message.content}</ReactMarkdown>
           </div>
-          {message.confidence !== null && <ConfidenceBar score={message.confidence} />}
+          {/* Vérifiée par un second LLM : les affirmations ; sinon, l'indice des chiffres. */}
+          {message.verification ? (
+            <VerificationPanel
+              verification={message.verification}
+              sources={message.sources}
+              onOpenSource={onOpenSource}
+            />
+          ) : (
+            message.confidence !== null && <ConfidenceBar score={message.confidence} />
+          )}
           <SourcesList sources={message.sources} onOpen={onOpenSource} />
         </>
       )}

@@ -82,7 +82,7 @@ seule à l'IA, sans les messages précédents.
 première question. L'historique ne liste que les conversations de l'utilisateur où une question
 a été posée.
 
-`Message` : `{ id, role, content, status, confidence, sources, created_at }`.
+`Message` : `{ id, role, content, status, confidence, sources, verification, created_at }`.
 - `role` : `user` ou `assistant` ;
 - `status` : `pending`, `done` ou `error`. Une réponse peut rester `pending` jusqu'à
   `AI_TIMEOUT_MS` (240 s par défaut) quand un fournisseur fait attendre ; en `error`, `content`
@@ -94,4 +94,8 @@ a été posée.
   figure pas) ; `null` quand la réponse n'a aucun montant ni date à vérifier, et pour une
   abstention ;
 - `sources` : `{ document_id, nom_fichier, pages: number[] }[]`, les pièces que la réponse
-  cite, dans l'ordre de ses renvois `[1]`, `[2]`… ; vide pour une abstention.
+  cite, dans l'ordre de ses renvois `[1]`, `[2]`… ; vide pour une abstention ;
+- `verification` : `null`, sauf quand un second LLM vérifie la réponse (`VERIFICATEUR` dans
+  `.env`) : `{ affirmations: [{ texte, renvois: number[], verdict, explication }], appuyees,
+  total, modele }`. `verdict` vaut `confirmee`, `contredite` ou `non_trouvee` ; `renvois` sont
+  les numéros des sources. `confidence` vaut alors `appuyees / total`.

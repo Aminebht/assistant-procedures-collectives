@@ -11,7 +11,8 @@
   (`app/retrieval/audit.py`), sans vecteur ni base : lignes de tableau séparées de leur en-tête,
   phrases coupées, passages sans titre, filigrane, texte perdu, pages scannées.
 
-Modules : `app/chat` (réponse), `app/retrieval` (découpage, index, recherche, snapshot),
+Modules : `app/chat` (réponse ; `verificateur.py` : second LLM qui juge chaque affirmation,
+`VERIFICATEUR=aucun|gemini|groq`), `app/retrieval` (découpage, index, recherche, snapshot),
 `app/llm` (Groq, Gemini ou stub), `app/embeddings` (Voyage ou Gemini, cache disque des
 questions), `app/ocr` (OCR des pages scannées à l'indexation, `OCR_PROVIDER=aucun|gemini`, cache
 disque), `app/ratelimit.py`

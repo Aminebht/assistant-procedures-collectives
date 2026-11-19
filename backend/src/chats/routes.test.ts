@@ -134,7 +134,28 @@ describe('flux du chatbot', () => {
     await flush();
     expect(answer).toHaveBeenCalledWith({ question: 'Quel est le passif ?', etude_id: ETUDE_A, dossier_id: DOSSIER });
     const update = queries.find((q) => q.sql.includes("status = 'done'"));
-    expect(update?.params).toEqual([ASSISTANT_MSG, 'Réponse', 0.42, expect.stringContaining('a.pdf')]);
+    expect(update?.params).toEqual([ASSISTANT_MSG, 'Réponse', 0.42, expect.stringContaining('a.pdf'), null]);
+  });
+
+  it('enregistre les affirmations quand un second LLM a vérifié la réponse', async () => {
+    const verification = {
+      affirmations: [{ texte: '41 salariés repris', renvois: [1], verdict: 'confirmee' as const, explication: '' }],
+      appuyees: 1,
+      total: 1,
+      modele: 'gemini-3.5-flash-lite',
+    };
+    const { app, queries } = build(
+      fakeAi(async () => ({
+        answer: 'Réponse [1]',
+        confidence: 1,
+        sources: [{ document_id: DOSSIER, nom_fichier: 'a.pdf', pages: [1] }],
+        verification,
+      })),
+    );
+    await request(app).post(`/api/v1/chats/${CHAT}/messages`).set('authorization', bearer()).send({ content: 'Q ?' }).expect(201);
+    await flush();
+    const update = queries.find((q) => q.sql.includes("status = 'done'"));
+    expect(JSON.parse(update?.params?.[4] as string)).toEqual(verification);
   });
 
   it('marque le message en erreur quand l’IA échoue', async () => {

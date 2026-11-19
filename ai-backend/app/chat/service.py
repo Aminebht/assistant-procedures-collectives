@@ -23,6 +23,7 @@ from decimal import Decimal
 import httpx
 
 from app.chat import citations, routage, verification
+from app.chat import verificateur as verificateur_mod
 from app.chat.prompt import (
     CONSIGNE_OUTILS,
     SYSTEM_PROMPT,
@@ -115,7 +116,10 @@ def rechercher(
 
 
 def answer_question(
-    request: AnswerRequest, provider: LLMProvider, embedder: EmbeddingProvider | None
+    request: AnswerRequest,
+    provider: LLMProvider,
+    embedder: EmbeddingProvider | None,
+    verificateur: tuple[LLMProvider, str] | None = None,
 ) -> AnswerResponse:
     settings = get_settings()
     recherche = rechercher(request.etude_id, request.dossier_id, request.question, embedder)
@@ -179,10 +183,19 @@ def answer_question(
         return AnswerResponse(answer=cited.texte, confidence=None, sources=[])
     if cited.sources:
         # Seules les pièces citées sont des sources ; les renvois [n] remplacent « Extrait n ».
+        confidence = verification.indice(cited.texte, [h.text for h in cited.extraits])
+        verifiee = None
+        if verificateur is not None:
+            # Second LLM (VERIFICATEUR) : l'indice devient la part des affirmations confirmées ;
+            # en panne, la réponse garde l'indice des chiffres.
+            renvois = {s.document_id: n for n, s in enumerate(cited.sources, start=1)}
+            verifiee = verificateur_mod.verifier(
+                *verificateur, cited.texte, cited.extraits, renvois
+            )
+            if verifiee is not None:
+                confidence = round(verifiee.appuyees / verifiee.total, 3)
         return AnswerResponse(
-            answer=cited.texte,
-            confidence=verification.indice(cited.texte, [h.text for h in cited.extraits]),
-            sources=cited.sources,
+            answer=cited.texte, confidence=confidence, sources=cited.sources, verification=verifiee
         )
     if citations.cite_fiche(answer):
         # Réponse tirée de la fiche du dossier (plateforme) : pas de pièce à citer ni à vérifier.

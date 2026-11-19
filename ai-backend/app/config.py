@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     ocr_provider: Literal["aucun", "gemini"] = "aucun"
     ocr_model: str = ""
     ocr_cache: str = ".cache/ocr.sqlite"
+    # Second LLM qui vérifie chaque affirmation d'une réponse contre les extraits qu'elle cite
+    # (app/chat/verificateur.py) : aucun (défaut), gemini ou groq. Modèle vide : celui du
+    # fournisseur par défaut. Un autre modèle que le rédacteur est plus indépendant.
+    verificateur: Literal["aucun", "gemini", "groq"] = "aucun"
+    verificateur_model: str = ""
 
     groq_api_key: str = ""
     voyage_api_key: str = ""

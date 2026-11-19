@@ -6,10 +6,27 @@ export const sourceSchema = z.object({
   pages: z.array(z.number().int().positive()),
 });
 
+/** Une affirmation de la réponse, jugée par le second LLM contre les extraits cités. */
+export const verificationSchema = z.object({
+  affirmations: z.array(
+    z.object({
+      texte: z.string(),
+      renvois: z.array(z.number().int().positive()),
+      verdict: z.enum(['confirmee', 'contredite', 'non_trouvee']),
+      explication: z.string(),
+    }),
+  ),
+  appuyees: z.number().int().nonnegative(),
+  total: z.number().int().positive(),
+  modele: z.string(),
+});
+
 const answerSchema = z.object({
   answer: z.string(),
   confidence: z.number().min(0).max(1).nullable(),
   sources: z.array(sourceSchema),
+  // Absent ou null : pas de vérification par un second LLM.
+  verification: verificationSchema.nullish(),
 });
 
 export type AiAnswer = z.infer<typeof answerSchema>;
