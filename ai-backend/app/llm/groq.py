@@ -71,6 +71,8 @@ class GroqProvider:
         tools: list[dict],
         executer: Callable[[str, dict | None], str],
         tours: int,
+        *,
+        imposer: bool = False,
     ) -> int:
         """Boucle d'appels d'outils : à chaque tour, le modèle demande des outils, `executer`
         les lance, leurs résultats lui reviennent (messages `tool`) ; la boucle s'arrête quand
@@ -80,12 +82,17 @@ class GroqProvider:
         rédigée ensuite en un seul appel. Un résultat renvoyé au modèle est tronqué
         (`RESULTAT_MAX`) pour tenir dans le quota de jetons ; les extraits, eux, sont complets.
         Un appel que Groq refuse (400) arrête la boucle avec ce qui a déjà été trouvé.
+        `imposer` : au premier tour, un outil est obligatoire (`tool_choice="required"`).
         """
         messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
         specs = [{"type": "function", "function": tool} for tool in tools]
         for tour in range(1, tours + 1):
             try:
-                message = self._post(messages, tools=specs, tool_choice="auto")
+                message = self._post(
+                    messages,
+                    tools=specs,
+                    tool_choice="required" if imposer and tour == 1 else "auto",
+                )
             except httpx.HTTPStatusError as exc:
                 if exc.response is None or exc.response.status_code != 400:
                     raise

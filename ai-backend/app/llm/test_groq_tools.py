@@ -90,3 +90,10 @@ def test_the_loop_stops_after_the_last_turn_and_on_a_refused_call():
     assert len(requests) == 2
     refus = httpx.Response(400, json={"error": {"message": "tool_use_failed"}})
     assert provider([refus], []).boucle_outils("s", "q", TOOLS, lambda n, a: "ok", tours=3) == 1
+
+
+def test_the_first_turn_can_require_a_tool():
+    requests: list[dict] = []
+    groq = provider([appel("{}"), texte("fini")], requests)
+    groq.boucle_outils("s", "q", TOOLS, lambda n, a: "ok", tours=3, imposer=True)
+    assert [r["tool_choice"] for r in requests] == ["required", "auto"]

@@ -171,9 +171,13 @@ def answer_question(
             try:
                 if boucle:
                     # Plusieurs tours : le LLM voit le résultat d'un outil avant le suivant.
+                    # Hors dossier, la question porte sur le portefeuille : sans outil, la
+                    # réponse ne verrait que les passages de trois dossiers au plus. Le premier
+                    # tour impose donc un appel (mesuré : sinon gpt-oss-20b s'arrête d'emblée).
                     tours = provider.boucle_outils(  # type: ignore[attr-defined]
-                        CONSIGNE_BOUCLE, demande, outils, executer, TOURS_OUTILS
-                    )
+                        CONSIGNE_BOUCLE, demande, outils, executer, TOURS_OUTILS,
+                        imposer=portefeuille,
+                    )  # fmt: skip
                 else:
                     for nom, arguments in provider.choose_tools(CONSIGNE_OUTILS, demande, outils):
                         executer(nom, arguments)
