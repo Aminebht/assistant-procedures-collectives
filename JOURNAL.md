@@ -749,3 +749,49 @@ Limites :
 - un appel de plus par réponse (2 à 5 secondes) ; un premier essai réel, de bout en bout, a jugé
   C14 « 16 affirmations appuyées sur 22 », les 6 autres étant les écarts calculés.
 
+## 19/11 — Boucle d'appels d'outils : mesure avant et après
+
+Jeu privé multi-étapes (6 questions en plusieurs étapes, non publié), `openai/gpt-oss-20b`,
+voyage-4-lite, juge exact, une passe.
+
+Ce qui a été fait :
+- Cinq outils (`app/tools/agent.py`) : `fiche_dossier`, `rechercher`, `lire_page`,
+  `total_creances`, `calculer_delai`. Étude imposée par le code, dossier choisi dans une liste
+  fermée ; totaux, date limite (publication au BODACC + deux mois, art. R. 622-24) et jours
+  écoulés calculés par le code, jamais par le LLM.
+- Une boucle sur Groq (`GroqProvider.boucle_outils`) : le modèle voit le résultat d'un outil
+  avant de choisir le suivant, quatre tours au plus ; un résultat renvoyé au modèle est tronqué
+  à 3 000 caractères (quota de 8 000 jetons par minute). La réponse reste rédigée en un seul
+  appel : citations, indice et vérificateur inchangés.
+- Chaque appel est tracé : `outil=… arguments=… duree_ms=… resultat=ok|erreur`, puis une ligne
+  par réponse `outils proposés=… tours=… appelés=…`.
+
+| Question | Avant | Après | Ce que disent les traces |
+|---|---|---|---|
+| D1 | 1,00 | 1,00 | `total_creances` puis `calculer_delai` : 3 tours, la boucle enchaîne |
+| D2 | 1,00 | 0,50 | `calculer_delai` appelé ; la réponse donne la date limite mais omet la date de la déclaration (02/03/2023) |
+| D3 | 1,00 | 1,00 | `rechercher` ; précision des sources 0,67 → 1,00 |
+| D4 | 0,50 | 0,50 | `lister_baux` : six baux du dossier, le modèle additionne tout au lieu des trois du bailleur |
+| D5 | 1,00 | 0,33 | aucun outil appelé (1 tour, 12 outils au menu) : la réponse oublie la déclaration complémentaire |
+| D6 | 0,50 | 1,00 | `lister_prets` puis `rechercher` (tableau d'amortissement) : 31 échéances |
+| **justesse** | **0,83** | **0,72** | |
+| précision des sources | 0,87 | 0,93 | |
+| rappel des sources | 1,00 | 0,94 | |
+| cloisonnement | 1,00 | 1,00 | |
+
+Les durées baissent (D2 : 198 s → 47 s ; avant, l'éval précédente tournait en même temps sur le
+même quota, la comparaison des durées n'est donc pas propre).
+
+Lecture : la boucle fonctionne quand le modèle l'engage (D1, D6), mais le score baisse, à cause
+de D5 surtout. Hors dossier, le menu passe à 12 outils et la consigne de la boucle finit par
+« réponds seulement « fini » » : au premier tour, le modèle s'arrête sans rien appeler, là où
+l'ancien choix en un appel prenait `creances_du_portefeuille`. Six questions et une passe : un
+écart d'une question vaut 0,08 à 0,11, D2 relève de la rédaction plus que de la boucle.
+
+La suite, dans l'ordre :
+1. D5 : au premier tour hors dossier, imposer un appel (`tool_choice="required"`) quand la
+   question porte sur plusieurs dossiers, ou alléger le menu (les outils de portefeuille et
+   `total_creances` se recouvrent) ; mesurer sur `--ids D5` puis sur le jeu de portefeuille.
+2. D4 : un filtre `bailleur` sur `lister_baux`, total calculé par le code.
+3. Régression : `make eval-rapide` et le jeu de préparation, pour vérifier que la boucle ne
+   coûte rien aux 19 questions déjà justes ; trois passes sur le jeu multi-étapes pour séparer le bruit.
