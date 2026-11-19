@@ -54,3 +54,39 @@ def test_unreadable_arguments_are_none():
 def test_a_tool_call_refused_by_groq_means_no_tool():
     refus = httpx.Response(400, json={"error": {"code": "tool_use_failed"}})
     assert provider([refus], []).choose_tools("s", "q", TOOLS) == []
+
+
+def test_the_loop_returns_each_result_to_the_model_until_it_stops():
+    requests: list[dict] = []
+    reponses = [appel('{"dossier":"Camaïeu"}'), appel('{"dossier":"Go Sport"}'), texte("fini")]
+    groq = provider(reponses, requests)
+    vus = []
+
+    def executer(nom, arguments):
+        vus.append((nom, arguments))
+        return f"résultat {len(vus)}"
+
+    assert groq.boucle_outils("s", "q", TOOLS, executer, tours=4) == 3
+    assert vus == [
+        ("lister_baux", {"dossier": "Camaïeu"}),
+        ("lister_baux", {"dossier": "Go Sport"}),
+    ]
+    dernier = requests[-1]["messages"]
+    assert [m["role"] for m in dernier] == [
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "tool",
+    ]
+    assert dernier[3] == {"role": "tool", "tool_call_id": "fc_1", "content": "résultat 1"}
+
+
+def test_the_loop_stops_after_the_last_turn_and_on_a_refused_call():
+    requests: list[dict] = []
+    groq = provider([appel("{}"), appel("{}")], requests)
+    assert groq.boucle_outils("s", "q", TOOLS, lambda n, a: "ok", tours=2) == 2
+    assert len(requests) == 2
+    refus = httpx.Response(400, json={"error": {"message": "tool_use_failed"}})
+    assert provider([refus], []).boucle_outils("s", "q", TOOLS, lambda n, a: "ok", tours=3) == 1

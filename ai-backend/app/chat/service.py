@@ -16,7 +16,9 @@ Sources : les pièces que la réponse cite (`app/chat/citations.py`). L'indice (
 n'a pas non plus de sources.
 """
 
+import json
 import logging
+import time
 from dataclasses import dataclass
 from decimal import Decimal
 
@@ -25,6 +27,7 @@ import httpx
 from app.chat import citations, routage, verification
 from app.chat import verificateur as verificateur_mod
 from app.chat.prompt import (
+    CONSIGNE_BOUCLE,
     CONSIGNE_OUTILS,
     SYSTEM_PROMPT,
     build_prompt,
@@ -45,11 +48,15 @@ from app.retrieval.search import (
     search_vector,
     termes_absents,
 )
-from app.tools import metier
+from app.tools import agent, metier
 from app.tools.data import Dossier, count_structured, get_dossier, list_dossiers
 from app.tools.registry import TOOLS
 
 log = logging.getLogger(__name__)
+
+# Tours de la boucle d'appels d'outils : assez pour enchaîner deux ou trois étapes, borné par
+# l'échéance d'une réponse (200 s) et le quota de jetons du palier gratuit.
+TOURS_OUTILS = 4
 
 # Reconnue comme abstention par l'éval (« ne trouve pas ») ; la question hors dossier n'a trouvé
 # aucun dossier assez proche dans l'étude.
@@ -146,22 +153,38 @@ def answer_question(
         outils = menu_outils(request.etude_id, dossiers_cherches, noms) if dossiers_cherches else []
         if portefeuille:
             outils += menu_portefeuille()
+        # Outils de la boucle : sur les dossiers retenus, ou sur toute l'étude (portefeuille).
+        ouverts = list(noms) if portefeuille else dossiers_cherches
+        boucle = hasattr(provider, "boucle_outils")
+        if boucle:
+            outils += agent.menu([noms[d] for d in ouverts])
         if outils:
-            executer = Executeur(request.etude_id, dossiers_cherches, noms, hits, outils)
+            contexte = agent.Contexte(request.etude_id, {noms[d]: d for d in ouverts}, embedder)
+            executer = Executeur(
+                request.etude_id, dossiers_cherches, noms, hits, outils,
+                contexte=contexte, portefeuille=portefeuille,
+            )  # fmt: skip
             demande = question_outils(
                 request.question, [noms[d] for d in dossiers_cherches], portefeuille=portefeuille
             )
+            tours = 1
             try:
-                choix = provider.choose_tools(CONSIGNE_OUTILS, demande, outils)
+                if boucle:
+                    # Plusieurs tours : le LLM voit le résultat d'un outil avant le suivant.
+                    tours = provider.boucle_outils(  # type: ignore[attr-defined]
+                        CONSIGNE_BOUCLE, demande, outils, executer, TOURS_OUTILS
+                    )
+                else:
+                    for nom, arguments in provider.choose_tools(CONSIGNE_OUTILS, demande, outils):
+                        executer(nom, arguments)
             except (QuotaExhausted, httpx.HTTPError) as exc:
-                # L'analyse est un plus : en panne (quota, fournisseur), on continue sans outil,
-                # comme avant elle ; une question sans dossier pertinent s'abstient sans LLM.
-                log.warning("analyse de la portée impossible : %s", type(exc).__name__)
-                choix = []
-            for nom, arguments in choix:
-                executer(nom, arguments)
-            # Noms des outils seulement : ni la question ni les données dans les journaux.
-            log.info("outils proposés=%d appelés=%s", len(outils), executer.appels or "-")
+                # Les outils sont un plus : en panne (quota, fournisseur), on continue avec ce
+                # qui a été trouvé ; une question sans dossier pertinent s'abstient sans LLM.
+                log.warning("appel d'outils interrompu : %s", type(exc).__name__)
+            log.info(
+                "outils proposés=%d tours=%d appelés=%s",
+                len(outils), tours, executer.appels or "-",
+            )  # fmt: skip
             extraits_portefeuille = executer.extraits_portefeuille
 
     if extraits_portefeuille:
@@ -276,7 +299,12 @@ class Executeur:
         noms: dict[str, str],
         hits: list[Hit],
         outils: list[dict],
+        *,
+        contexte: agent.Contexte | None = None,
+        portefeuille: bool = False,
     ) -> None:
+        self._contexte = contexte
+        self._hors_dossier = portefeuille
         self._etude_id = etude_id
         self._ids = {noms[d]: d for d in dossiers if d in noms}
         self._noms = noms
@@ -287,8 +315,23 @@ class Executeur:
         self.extraits_portefeuille: list[Hit] = []
 
     def __call__(self, nom: str, arguments: dict | None) -> str:
+        """Lance l'outil et trace l'appel : outil, arguments, durée (jamais la question)."""
+        debut = time.perf_counter()
+        resultat = self._lancer(nom, arguments)
+        log.info(
+            "outil=%s arguments=%s duree_ms=%d resultat=%s",
+            nom,
+            json.dumps(arguments or {}, ensure_ascii=False, default=str)[:300],
+            (time.perf_counter() - debut) * 1000,
+            "erreur" if resultat.startswith("Erreur") else "ok",
+        )
+        return resultat
+
+    def _lancer(self, nom: str, arguments: dict | None) -> str:
         if nom not in self._proposes:
             return f"Erreur : l'outil « {nom} » n'est pas disponible."
+        if nom in agent.OUTILS and self._contexte is not None:
+            return self._agent(nom, arguments or {})
         if nom in metier.PORTEFEUILLE:
             return self._portefeuille(nom, arguments or {})
         dossier = (arguments or {}).get("dossier")
@@ -304,6 +347,28 @@ class Executeur:
         else:
             debut = len(self._hits) + 1
             self._hits.extend(extraits)
+            resultat = format_extraits(extraits, self._noms, debut)
+        self._deja[cle] = resultat
+        return resultat
+
+    def _agent(self, nom: str, arguments: dict) -> str:
+        """Un outil de la boucle (`app/tools/agent.py`) : étude et dossiers imposés."""
+        assert self._contexte is not None
+        cle = (nom, json.dumps(arguments, sort_keys=True, default=str))
+        if cle in self._deja:
+            return self._deja[cle]
+        self.appels.append(nom)
+        extraits = agent.executer(self._contexte, nom, arguments)
+        if isinstance(extraits, str):
+            resultat = extraits
+        elif not extraits:
+            resultat = "Aucun résultat."
+        else:
+            debut = len(self._hits) + 1
+            self._hits.extend(extraits)
+            if self._hors_dossier:
+                # Hors dossier, la réponse se fonde sur ce que les outils ont trouvé.
+                self.extraits_portefeuille.extend(extraits)
             resultat = format_extraits(extraits, self._noms, debut)
         self._deja[cle] = resultat
         return resultat

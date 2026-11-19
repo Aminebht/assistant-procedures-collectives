@@ -51,6 +51,27 @@ y répond, avec ses nuances) ou sur un sujet que les outils ne couvrent pas. Si 
 n'est utile, réponds seulement « aucun »."""
 
 
+CONSIGNE_BOUCLE = """Tu prépares la réponse d'un assistant pour des administrateurs judiciaires.
+Tu ne rédiges pas la réponse : tu rassembles avec les outils les données qu'il faut. Une étape
+suivante rédigera, avec les extraits d'une première recherche et ceux que tes outils renvoient.
+Procède en plusieurs étapes quand la question en demande plusieurs : appelle un outil, lis son
+résultat, puis appelle le suivant (par exemple total_creances pour trouver les dossiers d'un
+créancier, puis calculer_delai pour chacun ; rechercher une pièce, puis lire_page).
+- Délai de déclaration, date limite, jours écoulés : calculer_delai, jamais de calcul de tête.
+- Total des créances d'un créancier : total_creances.
+- Liste, tableau ou total de baux, prêts, créances d'un dossier : lister_baux, lister_prets,
+  lister_creances.
+- Comparer deux pièces (déclaration et état du passif, offre et compte rendu…) : rechercher
+  chacune, par une requête précise.
+- Date de publication au BODACC, procédure, ouverture : fiche_dossier.
+Les outils creances_du_portefeuille, dossiers_du_portefeuille, declarations_hors_delai et
+pieces_manquantes portent sur TOUS les dossiers de l'étude : seulement pour une question sur
+l'ensemble du portefeuille.
+N'appelle aucun outil pour un fait isolé qu'une pièce donne directement (une date, un prix de
+cession, une clause). Quand tu as ce qu'il faut, ou si aucun outil n'est utile, réponds
+seulement « fini »."""
+
+
 def question_outils(question: str, dossiers: list[str], *, portefeuille: bool = False) -> str:
     consultes = ", ".join(dossiers) or "aucun"
     if portefeuille:

@@ -2,6 +2,7 @@
 
 import json
 import logging
+from collections.abc import Callable
 
 import httpx
 
@@ -9,6 +10,8 @@ from app.config import ConfigurationError
 from app.ratelimit import RateLimiter, estimate_tokens, post_with_retry
 
 BASE_URL = "https://api.groq.com/openai/v1"
+# Résultat d'outil renvoyé au modèle pendant la boucle, en caractères (quota de jetons).
+RESULTAT_MAX = 3000
 
 log = logging.getLogger(__name__)
 
@@ -60,6 +63,57 @@ class GroqProvider:
                 (fonction.get("name", ""), arguments if isinstance(arguments, dict) else None)
             )
         return choix
+
+    def boucle_outils(
+        self,
+        system: str,
+        prompt: str,
+        tools: list[dict],
+        executer: Callable[[str, dict | None], str],
+        tours: int,
+    ) -> int:
+        """Boucle d'appels d'outils : à chaque tour, le modèle demande des outils, `executer`
+        les lance, leurs résultats lui reviennent (messages `tool`) ; la boucle s'arrête quand
+        il n'en demande plus, ou après `tours` tours. Renvoie le nombre de tours faits.
+
+        Le modèle ne rédige pas ici : ce qu'il demande devient des extraits, et la réponse est
+        rédigée ensuite en un seul appel. Un résultat renvoyé au modèle est tronqué
+        (`RESULTAT_MAX`) pour tenir dans le quota de jetons ; les extraits, eux, sont complets.
+        Un appel que Groq refuse (400) arrête la boucle avec ce qui a déjà été trouvé.
+        """
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
+        specs = [{"type": "function", "function": tool} for tool in tools]
+        for tour in range(1, tours + 1):
+            try:
+                message = self._post(messages, tools=specs, tool_choice="auto")
+            except httpx.HTTPStatusError as exc:
+                if exc.response is None or exc.response.status_code != 400:
+                    raise
+                log.warning(
+                    "appel d'outils refusé par Groq (400) au tour %d : fin de la boucle", tour
+                )
+                return tour
+            appels = message.get("tool_calls") or []
+            if not appels:
+                return tour
+            messages.append(
+                {"role": "assistant", "content": message.get("content") or "", "tool_calls": appels}
+            )
+            for appel in appels:
+                fonction = appel.get("function", {})
+                try:
+                    arguments = json.loads(fonction.get("arguments") or "{}")
+                except ValueError:
+                    arguments = None
+                resultat = executer(
+                    fonction.get("name", ""), arguments if isinstance(arguments, dict) else None
+                )
+                if len(resultat) > RESULTAT_MAX:
+                    resultat = resultat[:RESULTAT_MAX] + "\n[… résultat tronqué]"
+                messages.append(
+                    {"role": "tool", "tool_call_id": appel.get("id", ""), "content": resultat}
+                )
+        return tours
 
     def _post(self, messages: list[dict], **options) -> dict:
         body: dict = {
