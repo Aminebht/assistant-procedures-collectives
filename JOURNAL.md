@@ -39,7 +39,8 @@ interrupteurs dans `.env` : `LLM_TOOLS` et `OCR_PROVIDER`.
 - un fait peut rester hors des 8 passages (A1, le passif à court terme, au rang 13) ;
 - une même pièce peut occuper plusieurs des 8 places ;
 - l'écart du choix du dossier repose sur un seul exemple de question à deux dossiers ;
-- l'indice ne vérifie que les chiffres, pas leur attribution (piste : un second LLM vérificateur) ;
+- sans le second LLM vérificateur (`VERIFICATEUR`, désactivé par défaut), l'indice ne vérifie que
+  les chiffres, pas leur attribution ;
 - l'historique est affiché mais ne sert pas de contexte aux questions de suivi ;
 - trois phrases restent coupées entre deux pages.
 
@@ -690,7 +691,7 @@ affirmation est-elle appuyée par la pièce qu'elle cite ?
   autres. Sur « baux sous-loués » : 3 lignes appuyées, et la phrase finale sur le lot 21 sans
   source citée, à vérifier. Limites : la négation n'est pas vue, et « appuyée » ne veut pas dire
   « à jour ».
-- **Prochaine étape : un second LLM vérificateur, qui donne l'indice de confiance.** Il reçoit
+- **Un second LLM vérificateur, qui donne l'indice de confiance** (fait le 19/11, voir plus bas). Il reçoit
   la réponse et les extraits qu'elle cite, découpe lui-même la réponse en affirmations et dit
   lesquelles les extraits confirment. Il renvoie la liste des affirmations avec leur verdict
   (JSON) ; le code calcule l'indice (confirmées / total), pour qu'une erreur de calcul du LLM
@@ -704,3 +705,47 @@ affirmation est-elle appuyée par la pièce qu'elle cite ?
     font souvent les mêmes erreurs.
   - À mesurer avant de s'y fier : sur des réponses justes, et sur des réponses où une erreur
     est glissée exprès (un montant ou un nom changé). S'il ne la repère pas, il ne sert à rien.
+
+## 19/11 — Second LLM vérificateur, derrière un interrupteur
+
+L'indice des chiffres ne voit pas une erreur d'attribution : il notait 1,00 la réponse qui donnait
+« 64 salariés » à l'offre initiale de Sportéa, et ne notait pas une réponse sans chiffre. Avec
+`VERIFICATEUR=gemini` dans `.env` (`aucun` par défaut), un second LLM juge chaque réponse qui cite
+des pièces.
+
+- **Ce qu'il reçoit** : la réponse et les seuls extraits qu'elle cite, sous les numéros [n] de ses
+  sources. Il la découpe en affirmations et dit, pour chacune, « confirmée », « contredite » ou
+  « non trouvée ». Un calcul de l'assistant (un total, un écart) n'est confirmé que si son
+  résultat figure dans un extrait : il ne refait pas le calcul.
+- **Le code compte et garde le dernier mot sur les chiffres** : l'indice est la part des
+  affirmations confirmées ; une affirmation dont un montant ou une date manque dans les extraits
+  qu'elle cite ne peut pas être confirmée.
+- **Il ne bloque jamais une réponse** : quota, erreur du fournisseur ou JSON illisible, et la
+  réponse garde l'indice des chiffres.
+- **Gemini, pas le modèle qui rédige** : un autre modèle fait moins souvent les mêmes erreurs, et
+  le quota par minute de Groq reste à la rédaction. Il passe par l'interface LLM ordinaire : Groq
+  ou un autre fournisseur conviennent aussi (`VERIFICATEUR_MODEL`).
+- **Dans l'interface** : « N affirmations appuyées sur M », puis les affirmations à vérifier
+  (contredites, non trouvées) avec leur explication, chaque renvoi [n] ouvrant la pièce citée ;
+  les confirmées sont repliées. Le détail est enregistré avec le message (colonne
+  `verification`, migration `20261119000001`) et décrit dans `backend/API.md`.
+
+Mesure (`make verificateur`, sur les réponses justes de l'éval complète du 18/11 au soir, sans
+Groq) : chaque réponse est jugée telle quelle, puis avec une erreur glissée (premier montant
+changé ; pour C14, les 41 et 64 salariés des deux offres échangés).
+
+| | Résultat |
+|---|---|
+| Fausses alertes (affirmation « contredite » dans une réponse juste) | **0** sur 15 réponses |
+| Erreurs glissées repérées | **10 sur 11**, dont l'échange des salariés de C14 |
+| … sur les réponses tirées des passages | **7 sur 7** |
+
+Limites :
+- la mesure reconstitue les passages cités, pas les extraits des outils SQL : pour A2, A3, A3c et
+  B9, les réponses justes ont peu d'affirmations confirmées et l'erreur manquée (A3c) n'est pas
+  significative ;
+- un calcul de l'assistant (« +1 magasin », un écart) sort « non trouvé » : c'est voulu, l'AJ le
+  vérifie, mais la liste peut s'allonger sur une réponse qui compare ;
+- un appel de plus par réponse (2 à 5 secondes) ; un premier essai réel, de bout en bout, a jugé
+  C14 « 16 affirmations appuyées sur 22 », les 6 autres étant les écarts calculés.
+
