@@ -350,3 +350,27 @@ def read_page(etude_id: str, document_id: str, page: int) -> str | None:
         if not 1 <= page <= pdf.page_count:
             return None
         return page_text(pdf[page - 1])
+
+
+class PieceTrouvee(BaseModel):
+    id: str
+    dossier_id: str
+    nom_fichier: str
+    type_piece: str
+
+
+def find_document(etude_id: str, dossier_ids: list[str], nom_fichier: str) -> PieceTrouvee | None:
+    """La pièce de ce nom parmi les dossiers donnés de l'étude (nom exact, sans casse), ou None."""
+    ids = [d for d in dossier_ids if is_uuid(d)]
+    if not (is_uuid(etude_id) and ids and nom_fichier):
+        return None
+    with connect() as conn:
+        row = conn.execute(
+            """select doc.id::text, doc.dossier_id::text, doc.nom_fichier, doc.type_piece::text
+               from documents doc join dossiers d on d.id = doc.dossier_id
+               where d.etude_id = %s and doc.dossier_id = any(%s::uuid[])
+                 and lower(doc.nom_fichier) = lower(%s)
+               limit 1""",
+            (etude_id, ids, nom_fichier.strip()),
+        ).fetchone()
+    return PieceTrouvee(**row) if row else None
