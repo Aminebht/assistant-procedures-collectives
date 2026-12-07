@@ -1,0 +1,66 @@
+# Tests des trois services et de l'éval (l'équivalent de `make test`), sans clé ni service
+# externe : l'assistant tourne en mode stub.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [backend, frontend]
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.service }}/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  python:
+    name: ${{ matrix.projet }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        projet: [ai-backend, eval]
+    defaults:
+      run:
+        working-directory: ${{ matrix.projet }}
+    env:
+      LLM_PROVIDER: stub
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.projet }}/uv.lock
+      - run: uv sync --locked
+      - name: ruff
+        run: |
+          if [ "${{ matrix.projet }}" = ai-backend ]; then
+            uv run ruff check app && uv run ruff format --check app
+          else
+            uv run ruff check .
+          fi
+      - run: uv run pytest -q

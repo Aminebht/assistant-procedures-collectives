@@ -1,5 +1,7 @@
 # Assistant procédures collectives
 
+[![CI](https://github.com/Aminebht/assistant-procedures-collectives/actions/workflows/ci.yml/badge.svg)](https://github.com/Aminebht/assistant-procedures-collectives/actions/workflows/ci.yml)
+
 Assistant RAG pour administrateurs et mandataires judiciaires : il répond aux questions sur les
 pièces des dossiers de procédures collectives (baux, prêts, déclarations de créances, comptes,
 annonces BODACC), cite ses sources et ouvre la pièce à la page citée. Chaque changement est
