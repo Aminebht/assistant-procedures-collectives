@@ -16,6 +16,8 @@ voyage-4-lite, juge exact, 19 questions de `eval/preparation.yaml`, une passe) :
 | abstention | 0,17 | **1,00** |
 | cloisonnement | 1,00 | 1,00 |
 
+Remesuré le 07/12 sur le corpus régénéré (justesse 0,60 → 0,94) : voir la dernière section.
+
 S'y ajoutent `eval/pieges.yaml` (questions sans réponse dans les pièces : 4 sur 4) et
 `eval/portefeuille.yaml` (questions sur tout le portefeuille, dont une posée par l'étude B : 6 sur
 6).
@@ -795,3 +797,26 @@ La suite, dans l'ordre :
 2. D4 : un filtre `bailleur` sur `lister_baux`, total calculé par le code.
 3. Régression : `make eval-rapide` et le jeu de préparation, pour vérifier que la boucle ne
    coûte rien aux 19 questions déjà justes ; trois passes sur le jeu multi-étapes pour séparer le bruit.
+
+## 07/12 — Corpus régénéré : mesure avant et après
+
+Le filigrane des pièces est réduit à « DOCUMENT FICTIF » et la mention en bas de page devient
+« projet de démonstration » : les 47 PDF sont régénérés (`make corpus`), les deux index refaits
+avec les vecteurs Voyage et Gemini (156 passages pour le premier commit, 175 pour le code
+actuel : l'OCR des pages scannées a relu un peu différemment, 173 avant). Mêmes conditions que
+les mesures précédentes : `openai/gpt-oss-20b`, voyage-4-lite, juge exact, 19 questions, une
+passe, sans second LLM vérificateur.
+
+| Mesure | Premier commit | Code actuel |
+|---|---|---|
+| justesse | 0,60 | **0,94** |
+| sources_precision | 0,60 | **0,95** |
+| sources_rappel | 0,85 | **0,97** |
+| abstention | 0,17 | **1,00** |
+| cloisonnement | 1,00 | 1,00 |
+
+Le départ bouge peu (0,57 → 0,60). L'arrivée perd 0,04 par rapport au 18/11 (0,98), mesuré
+avant la boucle d'appels d'outils et sur l'ancien index : B7 et C11 tombent à 0,50 et y restent
+en les rejouant (`--ids B7,C11`), ce n'est donc pas du bruit. A1 garde sa justesse (0,86) mais
+cite trop de pièces (précision 0,29). Prochaine étape : rejouer B7 et C11 avec `LLM_TOOLS=false`
+pour séparer l'effet de la boucle de celui de l'index.
