@@ -103,3 +103,11 @@ def test_the_menu_restricts_the_dossier_choice():
         "calculer_delai",
     }
     assert menu["calculer_delai"]["parameters"]["properties"]["dossier"]["enum"] == ["Camaïeu"]
+
+
+def test_optional_parameters_accept_null():
+    menu = {o["name"]: o for o in agent.menu(["Camaïeu"])}
+    dossier = menu["total_creances"]["parameters"]["properties"]["dossier"]
+    assert dossier["type"] == ["string", "null"] and dossier["enum"] == ["Camaïeu", None]
+    assert menu["calculer_delai"]["parameters"]["properties"]["dossier"]["type"] == "string"
+    assert agent.executer(CTX, "rechercher", {"requete": "", "dossier": None}).startswith("Erreur")

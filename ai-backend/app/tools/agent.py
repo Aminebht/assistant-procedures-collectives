@@ -298,12 +298,20 @@ OUTILS: dict[str, tuple[str, dict, Callable[..., list[Hit] | str]]] = {
 
 
 def menu(dossiers: list[str]) -> list[dict]:
-    """Les cinq outils, le choix du dossier restreint aux dossiers ouverts au LLM."""
+    """Les cinq outils, le choix du dossier restreint aux dossiers ouverts au LLM. Un paramètre
+    facultatif accepte null : gpt-oss l'envoie souvent ainsi, et Groq refuse (400) un appel qui
+    ne respecte pas le schéma (mesuré sur D5 du jeu multi-étapes)."""
     outils = []
     for nom, (description, schema, _) in OUTILS.items():
         proprietes = dict(schema["properties"])
         if "dossier" in proprietes:
             proprietes["dossier"] = {**proprietes["dossier"], "enum": dossiers}
+        for cle, regle in proprietes.items():
+            if cle not in schema.get("required", []):
+                regle = {**regle, "type": [regle["type"], "null"]}
+                if "enum" in regle:
+                    regle["enum"] = [*regle["enum"], None]
+                proprietes[cle] = regle
         outils.append(
             {
                 "name": nom,
